@@ -1,3 +1,4 @@
+import { planOf } from "../billing/plan";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { Hono } from "hono";
@@ -225,6 +226,7 @@ accountRoutes.get("/sunday", async (c) => {
 
 accountRoutes.post("/sunday/draft", async (c) => {
   const u = c.get("user");
+  if (!(await planOf(u)).entitlements.sundayNote) return c.json({ error: "plan_limit", message: "The Sunday note comes with Plus. See the Plan page." }, 402);
   const [p] = await db().select().from(schema.profile).where(eq(schema.profile.userId, u.id)).limit(1);
   const tz = p?.timeZone ?? "Asia/Kolkata";
   const week = weekOf(tz);

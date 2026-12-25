@@ -230,3 +230,22 @@ export const appError = pgTable(
 );
 
 export const nowSql = sql`now()`;
+
+/** One row per user: their Dodo Payments subscription, as last confirmed with Dodo. */
+export const subscription = pgTable(
+  "subscription",
+  {
+    userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+    dodoSubscriptionId: text("dodo_subscription_id").notNull().unique(),
+    dodoCustomerId: text("dodo_customer_id").notNull(),
+    productId: text("product_id").notNull(),
+    region: text("region", { enum: ["in", "intl"] }).notNull(),
+    interval: text("interval", { enum: ["month", "year"] }).notNull(),
+    /** Dodo status: pending, active, on_hold, paused, cancelled, failed, expired, past_due. */
+    status: text("status").notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    currentPeriodEnd: timestamp("current_period_end"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("subscription_customer_idx").on(t.dodoCustomerId)],
+);

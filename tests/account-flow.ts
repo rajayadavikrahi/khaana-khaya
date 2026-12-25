@@ -16,7 +16,7 @@ const check = (ok: boolean, label: string, extra?: unknown) => {
   if (!ok) failed = true;
 };
 
-const u = await createTestUser({ firstName: "Rohan" });
+const u = await createTestUser({ firstName: "Rohan", plus: true });
 const headers = { cookie: u.cookie, origin, "content-type": "application/json" };
 const call = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(`${base}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -56,7 +56,11 @@ try {
   const set = await call("PUT", "/api/account/settings", { firstName: "Rohan", addressAs: "son", language: "mr", dodgeAlertAgreed: true, userPhone: "+91 98765 43210", mummyPhone: "+91 91234 56789" });
   check(set.status === 200, "settings saved (Marathi)");
 
-  // Sunday note: nothing true to say without calls; a real week gives a note.
+  // Sunday note: a Plus feature. Nothing true to say without calls; a real week gives a note.
+  const freeUser = await createTestUser({ firstName: "Free" });
+  const freeNote = await fetch(`${base}/api/account/sunday/draft`, { method: "POST", headers: { cookie: freeUser.cookie, origin: base, "content-type": "application/json" }, body: "{}" });
+  check(freeNote.status === 402, "the Sunday note needs Plus");
+  await freeUser.remove();
   const empty = await call("POST", "/api/account/sunday/draft", {});
   check(empty.status === 409, "no Sunday note without answered calls", empty.json.message);
   for (const [i, res] of (["done", "done", "dodging"] as const).entries()) {

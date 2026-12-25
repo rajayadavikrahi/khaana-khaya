@@ -47,6 +47,7 @@ export function LandingPage() {
             <li><a className="hover:text-fg" href="#rules">The rules</a></li>
             <li><a className="hover:text-fg" href="#how">How it works</a></li>
             <li><a className="hover:text-fg" href="#voice">Her voice</a></li>
+            <li><a className="hover:text-fg" href="#plans">Plans</a></li>
             <li><a className="hover:text-fg" href="#faq">FAQ</a></li>
             <li><a className="hover:text-fg" href="/docs">Docs</a></li>
           </ul>

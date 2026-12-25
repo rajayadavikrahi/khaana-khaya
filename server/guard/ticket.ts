@@ -17,6 +17,8 @@ const payloadSchema = z.object({
   reminderId: z.string().nullable(),
   /** Reconnecting a dropped call: continue from the saved state. */
   resume: z.boolean().optional(),
+  /** Longest this call may last: the plan's limit, or less if the month's allowance is nearly used. */
+  maxSeconds: z.number().int().positive().optional(),
   exp: z.number().int(),
   nonce: z.string().uuid(),
 });

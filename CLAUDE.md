@@ -10,6 +10,7 @@ Users: Indian students and young professionals living away from home, 18+, mostl
 |---|---|
 | `bun run dev` | Bun API on :3001 and Vite on :5173 (Vite proxies `/api`, including WebSockets) |
 | `bun run setup:keys` | Generates app secrets into `.env`. Never prints, never overwrites. |
+| `bun run setup:dodo [prod-url]` | Creates or reuses the Plus products and webhook in Dodo Payments from `config/plans.ts`, and writes their IDs and the webhook secret into `.env`. The key in `.env` is LIVE. |
 | `bun run check:env` | Smallest real call to each service, ✅/❌ per variable name. Never prints values. |
 | `bun test` | Unit tests |
 | `bun run typecheck` | `tsc -b` over app and server projects |
@@ -105,6 +106,13 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 
 - `react/set-state-in-effect` is off in `.oxlintrc.json`: our effects only start async loaders that set state after an `await`, which the rule can't tell apart from synchronous updates.
 - "Latest value" refs are updated in an effect, never during render.
+
+## Plans and payments (Dodo Payments, live)
+
+- `config/plans.ts` holds prices (India ₹199 a month or ₹1,499 a year; elsewhere $5.99 or $49, all tax-inclusive) and the worst-case maths: highest VAT (27%) taken out of the price, Dodo's worst fees (6% + 40c), 3% FX, 3% refund and dispute reserve, ₹5 a month hosting, and a 15% minimum margin. What's left is each region's monthly cap on what a subscriber's calls may cost us. `server/__tests__/plans.test.ts` proves every price stays profitable. Change prices only there, then run `bun run setup:dodo` (it updates the products).
+- Limits are enforced in code from the cost ledger: `server/billing/plan.ts` (`planOf`, `allowance`). Call tickets carry `maxSeconds`, so a call can never cost more than what's left this month at ₹3 a minute (measured worst ₹1.71). Free: 2 calls a day, 2 min, 3 reminders, ₹20 a month. Plus: 4 a day, 3 min, 6 reminders, Sunday note. ADMIN_EMAILS get Plus for testing.
+- Checkout and the customer portal are Dodo's hosted pages (`server/routes/billing.ts`). The webhook is signature-checked and always re-reads the subscription from Dodo. Cancelled subscriptions keep Plus until the paid period ends.
+- Never make a test purchase with the live key. Keep payouts above $1,000 to avoid Dodo's $5 payout fee.
 
 ## Product rules that must hold in code
 

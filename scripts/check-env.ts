@@ -147,6 +147,13 @@ await check("auth", ["BETTER_AUTH_SECRET"], async () => "set");
 await check("callTicket", ["CALL_TICKET_SECRET"], async () => "set");
 await check("encryption", ["DATA_ENCRYPTION_KEY"], async () => "32-byte key");
 await check("cron", ["CRON_SECRET"], async () => "set");
+await check("billing", [...envGroups.billing], async (v) => {
+  const { default: DodoPayments } = await import("dodopayments");
+  const dodo = new DodoPayments({ bearerToken: v.DODO_API_KEY, environment: v.DODO_ENVIRONMENT, maxRetries: 0 });
+  const ids = [v.DODO_PRODUCT_IN_MONTH, v.DODO_PRODUCT_IN_YEAR, v.DODO_PRODUCT_INTL_MONTH, v.DODO_PRODUCT_INTL_YEAR];
+  await withTimeout(Promise.all(ids.map((id) => dodo.products.retrieve(id))));
+  return `${v.DODO_ENVIRONMENT === "live_mode" ? "live" : "test"} mode, 4 products found`;
+});
 
 // --- Print ---
 console.log("\nKhaana Khaya · environment check\n");

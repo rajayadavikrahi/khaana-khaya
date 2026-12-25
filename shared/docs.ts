@@ -1,6 +1,7 @@
 import { teleManas } from "../config/helplines";
 import { languages } from "../config/languages";
 import { limits } from "../config/limits";
+import { freeEntitlements, guaranteedMinutes, plusEntitlements, priceFor, typicalMinutes } from "../config/plans";
 import { laterMinutes, reminderDefaults } from "../config/reminders";
 
 /**
@@ -210,9 +211,29 @@ export const docs: DocSection[] = [
         ["I can't hear her", "Turn up the media volume, not the ringer. Turn off silent mode."],
         ["She cuts herself off", "On speakerphone her own voice can sound like you talking. Use earphones or hold the phone to your ear."],
         ["Demo says try tomorrow", `Each connection gets ${limits.perIp.demoCallsPerDay} demo calls a day. Sign in for your own calls.`],
-        ["Call me now says limit reached", `Each account gets ${limits.perUser.maxCallsPerDayDefault} calls a day.`],
+        ["Call me now says limit reached", `The free plan has ${freeEntitlements.callsPerDay} calls a day and a monthly talk-time limit. Plus has more. See Plans and payment.`],
         ["Mummy's link expired", "On Home or the Mummy page, make a fresh link. Her voice and notes stay if she already recorded."],
       ] },
+    ],
+  },
+  {
+    id: "plans",
+    group: "Help",
+    title: "Plans and payment",
+    summary: "Free to start. Plus for more calls.",
+    blocks: [
+      {
+        t: "table",
+        rows: [
+          ["Free", `${freeEntitlements.callsPerDay} calls a day, up to ${freeEntitlements.maxCallSeconds / 60} minutes each, ${freeEntitlements.remindersOn} reminders on at once, at least ${guaranteedMinutes(freeEntitlements.spendCapInr)} minutes of talk a month`],
+          ["Plus in India", `${priceFor("in", "month").label} a month or ${priceFor("in", "year").label} a year. ${plusEntitlements("in").callsPerDay} calls a day, ${plusEntitlements("in").maxCallSeconds / 60} minutes each, all six reminders, the Sunday note, at least ${guaranteedMinutes(plusEntitlements("in").spendCapInr)} minutes a month (usually about ${typicalMinutes(plusEntitlements("in").spendCapInr)})`],
+          ["Plus elsewhere", `${priceFor("intl", "month").label} a month or ${priceFor("intl", "year").label} a year. Same features, at least ${guaranteedMinutes(plusEntitlements("intl").spendCapInr)} minutes a month (usually about ${typicalMinutes(plusEntitlements("intl").spendCapInr)})`],
+        ],
+      },
+      { t: "p", text: "Prices include taxes. Payment is by Dodo Payments, with UPI and cards in India. Talk time resets on the 1st of each month, India time." },
+      { t: "steps", items: ["Open Plan in the app.", "Pick India or Other countries, and monthly or yearly.", "Tap Get Plus and pay on the secure checkout page.", "You come back to the app and Plus turns on within a few seconds."] },
+      { t: "p", text: "To cancel, open Plan and tap Manage or cancel. You keep Plus until the end of the period you paid for." },
+      { t: "link", label: "Open Plan", href: "/app/plan" },
     ],
   },
   {
@@ -224,7 +245,8 @@ export const docs: DocSection[] = [
       { t: "table", rows: [
         ["Length of a call", `${callMinutes} minutes`],
         ["Demo call", `${limits.call.demoMaxSeconds} seconds, ${limits.perIp.demoCallsPerDay} a day per connection`],
-        ["Your calls", `${limits.perUser.maxCallsPerDayDefault} a day`],
+        ["Your calls (free)", `${freeEntitlements.callsPerDay} a day, up to ${freeEntitlements.maxCallSeconds / 60} minutes each`],
+        ["Your calls (Plus)", `${plusEntitlements("in").callsPerDay} a day, up to ${plusEntitlements("in").maxCallSeconds / 60} minutes each`],
         ["Languages", liveLanguages],
         ["Mummy's link", `${limits.setupLink.ttlHours} hours`],
       ] },

@@ -17,6 +17,7 @@ const paths = {
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6 6 18",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H3",
+  star: "m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8L12 3Z",
 } as const;
 
 export type IconName = keyof typeof paths;

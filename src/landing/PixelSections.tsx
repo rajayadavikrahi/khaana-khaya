@@ -1,9 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion, useSpring } from "motion/react";
-import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { teleManas } from "../../config/helplines";
 import { languages } from "../../config/languages";
 import { limits } from "../../config/limits";
+import { Compare, pricesSchema, Toggle, type Prices } from "../app/PlanPage";
 import { BrandMark } from "../components/BrandMark";
+import { api } from "../lib/api";
 import { PixelCanvas } from "./pixel/PixelCanvas";
 import { bandScene, bands, fieldScene, koiScene, nightScene, riceScene, sunsetOrange, sunsetScene, sunsetSteel } from "./pixel/scenes";
 import { ConsentCodeCard, DodgeRuleCard, HardLimitCard } from "./RuleCards";
@@ -307,6 +309,75 @@ function Rice() {
   );
 }
 
+/* ---------------- Plans ---------------- */
+
+function Pricing() {
+  const [p, setP] = useState<Prices | null>(null);
+  const [region, setRegion] = useState<"in" | "intl">("in");
+  const [interval, setInterval_] = useState<"month" | "year">("year");
+  const free = useScene(() => bandScene(bands.green, 4));
+  const plus = useScene(() => bandScene(bands.orange, 9));
+  useEffect(() => {
+    void api("/api/billing/prices", pricesSchema).then((r) => {
+      if (r.ok) {
+        setP(r.data);
+        setRegion(r.data.region);
+      }
+    });
+  }, []);
+  const price = p?.prices.find((x) => x.region === region && x.interval === interval);
+  const saving = p?.prices.find((x) => x.region === region && x.interval === "year")?.saving ?? 0;
+  return (
+    <section id="plans" aria-labelledby="plans-title" className="bg-surface">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+        <Head id="plans-title" kicker="Plans" title={<>Free to start.<br />Plus when she calls a lot.</>} intro="Prices include taxes. Cancel any time." />
+        {p ? (
+          <>
+            <div className="mt-8 flex flex-wrap gap-2">
+              <Toggle label="Where you pay from" value={region} onChange={setRegion} options={[["in", "India ₹"], ["intl", "Other countries $"]]} />
+              <Toggle label="Billing" value={interval} onChange={setInterval_} options={[["month", "Monthly"], ["year", saving ? `Yearly · save ${saving}%` : "Yearly"]]} />
+            </div>
+            <div className="mt-6 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
+              <div className={`${card} flex flex-col border border-line bg-bg`}>
+                <PixelCanvas scene={free} label="" className="h-20 shrink-0" />
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="text-lead">Free</h3>
+                  <p className="mt-1 text-h2 font-light tracking-[-0.03em]">{region === "in" ? "₹0" : "$0"}</p>
+                  <p className="mt-2 text-fg-muted">{p.plans.free.callsPerDay} calls a day, her voice, the Bahana Meter. Enough to see if it works for you.</p>
+                  <a href="/app" className="btn btn-line mt-auto self-start">
+                    Start free
+                  </a>
+                </div>
+              </div>
+              <div className={`${card} flex flex-col border border-accent bg-bg`}>
+                <PixelCanvas scene={plus} label="" className="h-20 shrink-0" />
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="text-lead">Plus</h3>
+                  <p className="mt-1">
+                    <span className="text-h2 font-light tracking-[-0.03em]">{price?.label}</span>
+                    <span className="text-fg-muted"> / {interval}</span>
+                  </p>
+                  {interval === "year" && <p className="text-small text-fg-muted">{price?.perMonth} a month</p>}
+                  <p className="mt-2 text-fg-muted">More calls, longer calls, all six reminders and the Sunday note for Mummy.</p>
+                  <a href="/app/plan" className="btn btn-primary mt-4 self-start">
+                    Get Plus
+                  </a>
+                </div>
+              </div>
+              <div className={`${card} border border-line bg-bg p-5`}>
+                <Compare p={p} region={region} />
+              </div>
+            </div>
+            <p className="mt-4 text-small text-fg-muted">Secure checkout by Dodo Payments{region === "in" ? " with UPI and cards" : ""}. Plus stays on until the end of what you paid for.</p>
+          </>
+        ) : (
+          <p className="mt-8 text-fg-muted">Loading prices…</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /* ---------------- FAQ ---------------- */
 
 const faqs: { q: string; a: ReactNode }[] = [
@@ -439,6 +510,7 @@ export function PixelSections({ onCall }: { onCall: () => void }) {
       <Voice />
       <Languages />
       <Rice />
+      <Pricing />
       <Faq />
       <Cta onCall={onCall} />
     </>

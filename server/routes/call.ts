@@ -1,3 +1,4 @@
+import { allowance, planOf } from "../billing/plan";
 import { randomUUID } from "node:crypto";
 import { upgradeWebSocket } from "@hono/bun";
 import type { ServerWebSocket } from "bun";
@@ -93,15 +94,25 @@ userCalls.post("/ticket", async (c) => {
   if ((await creditsLeftToday()) < callReserveInr) {
     return c.json({ error: "credit_cap", message: "Mummy has used up today's free calls for everyone. She'll call again tomorrow." }, 503);
   }
+  const plan = await planOf(u);
+  const room = await allowance(u.id, plan.entitlements);
+  if (room.callSeconds === 0) {
+    const when = room.resetsAt.toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+    return c.json(
+      { error: "plan_limit", message: plan.plan === "free" ? `That's this month's free calls. They come back on ${when}, or get Plus on the Plan page.` : `That's this month's calls on Plus. They come back on ${when}.` },
+      402,
+    );
+  }
+  const perDay = Math.min(plan.entitlements.callsPerDay, optionalEnv().maxCallsPerUserPerDay);
   const key = userCallsKey(u.id, istDate());
   const n = await redis().incr(key);
   await redis().expire(key, 2 * 86_400);
-  if (n > optionalEnv().maxCallsPerUserPerDay) {
+  if (n > perDay) {
     await redis().decr(key);
-    return c.json({ error: "daily_limit", message: `That's ${optionalEnv().maxCallsPerUserPerDay} calls today. Mummy will call again tomorrow.` }, 429);
+    return c.json({ error: "daily_limit", message: plan.plan === "free" ? `That's ${perDay} calls today on the free plan. Mummy will call again tomorrow, or get Plus for more.` : `That's ${perDay} calls today. Mummy will call again tomorrow.` }, 429);
   }
-  const ticket = issueTicket({ kind: "user", sub: u.id, lang: lang.id, mode: body.data.mode, callId: randomUUID(), reminderId: body.data.reminderId ?? null });
-  return c.json({ ticket, maxSeconds: limits.call.maxSeconds });
+  const ticket = issueTicket({ kind: "user", sub: u.id, lang: lang.id, mode: body.data.mode, callId: randomUUID(), reminderId: body.data.reminderId ?? null, maxSeconds: room.callSeconds });
+  return c.json({ ticket, maxSeconds: room.callSeconds });
 });
 
 callRoutes.route("/user", userCalls);
@@ -114,9 +125,11 @@ callRoutes.post("/resume", async (c) => {
   if (!body.success) return c.json({ error: "invalid" }, 400);
   const snap = await loadSnapshot(body.data.callId);
   if (!snap) return c.json({ error: "gone", message: "That call can't be continued. Please call again." }, 410);
+  let planSeconds: number | undefined;
   if (snap.userId) {
     const u = await sessionUser(c.req.raw.headers);
-    if (u?.id !== snap.userId) return c.json({ error: "not_found" }, 404);
+    if (!u || u.id !== snap.userId) return c.json({ error: "not_found" }, 404);
+    planSeconds = (await planOf(u)).entitlements.maxCallSeconds;
   } else if (snap.ownerIp !== clientIp(c)) {
     return c.json({ error: "not_found" }, 404);
   }
@@ -124,7 +137,7 @@ callRoutes.post("/resume", async (c) => {
   if (once !== "OK") return c.json({ error: "already_resumed", message: "That call already reconnected once. Please call again." }, 409);
   const [row] = await db().select({ mode: schema.call.mode, language: schema.call.language }).from(schema.call).where(eq(schema.call.id, body.data.callId)).limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  const ticket = issueTicket({ kind: snap.userId ? "user" : "demo", sub: snap.userId, lang: row.language, mode: row.mode, callId: body.data.callId, reminderId: null, resume: true });
+  const ticket = issueTicket({ kind: snap.userId ? "user" : "demo", sub: snap.userId, lang: row.language, mode: row.mode, callId: body.data.callId, reminderId: null, resume: true, ...(planSeconds ? { maxSeconds: planSeconds } : {}) });
   return c.json({ ticket });
 });
 
@@ -245,7 +258,7 @@ callRoutes.get(
             const ctx: UserContext = ticket.sub
               ? await userContext(ticket.sub, ticket.reminderId, language, stock)
               : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, addressAs: "neutral" as const, timeZone: "Asia/Kolkata", openVoice: stock };
-            const maxSeconds = ticket.kind === "demo" ? limits.call.demoMaxSeconds : limits.call.maxSeconds;
+            const maxSeconds = ticket.kind === "demo" ? limits.call.demoMaxSeconds : Math.min(limits.call.maxSeconds, ticket.maxSeconds ?? limits.call.maxSeconds);
             const context = await buildCallContext({ userId: ticket.sub, timeZone: ctx.timeZone, minutes: Math.max(1, Math.round(maxSeconds / 60)) }).catch(() => null);
             if (ctx.reminderKind) await db().update(schema.call).set({ reminderKind: ctx.reminderKind }).where(eq(schema.call.id, ticket.callId));
             if (!raw) return;

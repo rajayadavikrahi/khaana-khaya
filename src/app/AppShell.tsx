@@ -46,6 +46,7 @@ const navItems: { to: string; label: string; icon: IconName; end?: boolean }[] =
   { to: "/app/history", label: "Calls", icon: "calls" },
   { to: "/app/reminders", label: "Reminders", icon: "clock" },
   { to: "/app/mummy", label: "Mummy", icon: "heart" },
+  { to: "/app/plan", label: "Plan", icon: "star" },
   { to: "/app/settings", label: "Settings", icon: "settings" },
 ];
 

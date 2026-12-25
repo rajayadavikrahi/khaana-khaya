@@ -9,10 +9,12 @@ import { env } from "../../server/env";
 
 export type TestUser = { id: string; cookie: string; remove: () => Promise<void> };
 
-export async function createTestUser(opts: { adult?: boolean; firstName?: string; base?: string } = {}): Promise<TestUser> {
+export async function createTestUser(opts: { adult?: boolean; firstName?: string; base?: string; plus?: boolean } = {}): Promise<TestUser> {
   const id = `test-${randomUUID()}`;
   await db().insert(schema.user).values({ id, name: `${opts.firstName ?? "Rohan"} Test`, email: `${id}@example.invalid`, emailVerified: true });
   if (opts.adult !== false) await db().insert(schema.profile).values({ userId: id, adultConfirmedAt: new Date(), firstName: opts.firstName ?? "Rohan" });
+  // A Plus test user has a local subscription row only; nothing is sent to Dodo.
+  if (opts.plus) await db().insert(schema.subscription).values({ userId: id, dodoSubscriptionId: `test_sub_${id}`, dodoCustomerId: `test_cus_${id}`, productId: "test_product", region: "in", interval: "month", status: "active" });
   const token = randomBytes(24).toString("base64url");
   await db().insert(schema.session).values({ id: randomUUID(), token, userId: id, expiresAt: new Date(Date.now() + 3600_000) });
   const sig = createHmac("sha256", env("auth").BETTER_AUTH_SECRET).update(token).digest("base64");

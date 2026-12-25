@@ -1,5 +1,6 @@
+import { planOf } from "../billing/plan";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { reminderDefaults, reminderOrder } from "../../config/reminders";
@@ -58,6 +59,16 @@ remindersRoutes.put("/:kind", async (c) => {
   const t = parseHHMM(body.data.time);
   if (body.data.enabled && t && p && inQuietHours(t.hh, t.mm, p.quietStart, p.quietEnd)) {
     return c.json({ error: "quiet_hours", message: `That's inside your quiet hours (${p.quietStart}–${p.quietEnd}). Pick another time or change quiet hours.` }, 400);
+  }
+  if (body.data.enabled) {
+    const plan = await planOf(u);
+    const others = await db()
+      .select({ kind: schema.reminder.kind })
+      .from(schema.reminder)
+      .where(and(eq(schema.reminder.userId, u.id), eq(schema.reminder.enabled, true), ne(schema.reminder.kind, kind.data)));
+    if (others.length >= plan.entitlements.remindersOn) {
+      return c.json({ error: "plan_limit", message: `The free plan has ${plan.entitlements.remindersOn} reminders on at a time. Turn one off, or get Plus for all six.` }, 402);
+    }
   }
   const values = {
     enabled: body.data.enabled,

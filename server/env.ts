@@ -55,6 +55,13 @@ const varSchemas = {
   VAPID_PUBLIC_KEY: required(nonEmpty),
   VAPID_PRIVATE_KEY: required(nonEmpty),
   CRON_SECRET: required(z.string({ error: "is not set" }).min(32, { error: "is too short. Run: bun run setup:keys" })),
+  DODO_API_KEY: required(nonEmpty),
+  DODO_ENVIRONMENT: required(z.enum(["test_mode", "live_mode"], { error: "must be test_mode or live_mode. Run: bun run setup:dodo" })),
+  DODO_WEBHOOK_SECRET: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).min(10, { error: "is too short. Run: bun run setup:dodo" })),
+  DODO_PRODUCT_IN_MONTH: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
+  DODO_PRODUCT_IN_YEAR: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
+  DODO_PRODUCT_INTL_MONTH: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
+  DODO_PRODUCT_INTL_YEAR: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
 } as const;
 
 export type EnvVarName = keyof typeof varSchemas;
@@ -72,6 +79,7 @@ export const envGroups = {
   callTicket: ["CALL_TICKET_SECRET"],
   encryption: ["DATA_ENCRYPTION_KEY"],
   cron: ["CRON_SECRET"],
+  billing: ["DODO_API_KEY", "DODO_ENVIRONMENT", "DODO_WEBHOOK_SECRET", "DODO_PRODUCT_IN_MONTH", "DODO_PRODUCT_IN_YEAR", "DODO_PRODUCT_INTL_MONTH", "DODO_PRODUCT_INTL_YEAR"],
 } as const satisfies Record<string, readonly EnvVarName[]>;
 
 export type EnvGroup = keyof typeof envGroups;

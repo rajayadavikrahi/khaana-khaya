@@ -17,6 +17,7 @@ const homeSchema = z.object({
   mummyAlerted: z.boolean(),
   mummyPhone: z.string().nullable(),
 });
+const planSchema = z.object({ plan: z.enum(["free", "plus"]), usage: z.object({ minutesLeft: z.number() }) });
 const sundaySchema = z.object({
   weekOf: z.string(),
   note: z.object({ id: z.string(), text: z.string(), status: z.enum(["draft", "sent"]) }).nullable(),
@@ -126,6 +127,10 @@ export function HomePage() {
   useEffect(() => {
     void loadHome();
   }, [loadHome]);
+  const [plan, setPlan] = useState<z.infer<typeof planSchema> | null>(null);
+  useEffect(() => {
+    void api("/api/billing", planSchema).then((r) => r.ok && setPlan(r.data));
+  }, []);
   const first = me.profile?.firstName ?? me.user.name.split(" ")[0];
 
   const m = me.mummy;
@@ -195,6 +200,16 @@ export function HomePage() {
           <p className="mt-3 text-small text-accent-text group-hover:underline">See calls</p>
         </Link>
       </div>
+
+      {plan && (
+        <Link to="/app/plan" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line px-5 py-3 text-small transition-colors hover:border-accent">
+          <span className="flex items-center gap-2">
+            <Icon name="star" size={16} className="text-accent-text" />
+            {plan.plan === "plus" ? "Plus" : "Free plan"} · at least {plan.usage.minutesLeft} minutes of calls left this month
+          </span>
+          <span className="text-accent-text">{plan.plan === "plus" ? "See plan" : "Get Plus"}</span>
+        </Link>
+      )}
 
       <section aria-labelledby="today-title" className="mt-6 rounded-2xl border border-line p-5">
         <h2 id="today-title" className="text-lead">
