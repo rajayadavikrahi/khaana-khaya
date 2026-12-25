@@ -95,7 +95,7 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 - Palette "Neel and Haldi": white, ink `#0A0F2C`, neel `#2E3BE0` (brand, white text on it), haldi `#F5B400` (highlight, ink text), thali steel. Mirchi only for excuses, hara only for "eaten". Tokens live in `src/index.css`.
 - Heedeo-style landing: huge light headline with one neel word, halftone dot clusters (`src/landing/Halftone.tsx`), a framed live product window (real phone plus a Three.js steel thali, `src/landing/three/`), and a neel band of working rule demos.
 - The hero phone (`src/landing/phone/`) is a burgundy pro phone in Three.js. Its screen is the real call UI in HTML, placed on the glass with `CSS3DRenderer` and rendered through a portal so the call keeps its state when the flat phone becomes the 3D one. Phone-style call screen with a working Dynamic Island (compact timer and waveform, tap to expand for captions, mute and end). Drag to turn it over; it settles and faces you during a call. No Apple logo or name.
-- Three.js loads lazily (first interaction or after 3.5 s idle, WebGL and no data saver only), with the SVG thali and a flat phone shown first. The phone switches to 3D only between calls. Keep it that way: mobile Lighthouse is 99/100/100.
+- Three.js loads only after the first interaction, in idle time (`src/landing/three/lazy.ts`), WebGL and no data saver only, with the SVG thali and a flat phone shown first. The thali mounts 0.9 s after the phone, and both compile shaders with `compileAsync` before drawing. The phone switches to 3D only between calls. Loading both on a timer cost 500 ms of blocking time on mobile, so keep it this way.
 
 ## Lint notes
 

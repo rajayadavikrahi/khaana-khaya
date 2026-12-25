@@ -208,6 +208,7 @@ export function mountThali(canvas: HTMLCanvasElement, opts: { reducedMotion: boo
   io.observe(canvas);
 
   let raf = 0;
+  let compiled = false;
   let last = performance.now();
   let first = true;
   const start = performance.now();
@@ -244,13 +245,22 @@ export function mountThali(canvas: HTMLCanvasElement, opts: { reducedMotion: boo
     loop();
   };
   const loop = () => {
-    if (raf || !visible || document.hidden) return;
+    if (raf || !compiled || !visible || document.hidden) return;
     if (opts.reducedMotion && !first && Math.abs(angle - angleFor(target)) < 1e-3) return;
     raf = requestAnimationFrame(frame);
   };
   const onVisibility = () => loop();
   document.addEventListener("visibilitychange", onVisibility);
-  loop();
+  // Compile shaders off the main thread where the browser can, then start drawing.
+  let disposed = false;
+  void renderer
+    .compileAsync(scene, camera)
+    .catch(() => undefined)
+    .then(() => {
+      if (disposed) return;
+      compiled = true;
+      loop();
+    });
 
   return {
     setValue(v) {
@@ -260,6 +270,7 @@ export function mountThali(canvas: HTMLCanvasElement, opts: { reducedMotion: boo
       loop();
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

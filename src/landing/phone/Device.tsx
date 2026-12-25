@@ -1,22 +1,14 @@
 import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { afterFirstInteraction, can3D } from "../three/lazy";
 import { BODY, FIT, SCREEN, type PhoneHandle } from "./dims";
-
-function webglOk(): boolean {
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
 
 /**
  * The burgundy phone. The screen is always rendered into one element (a portal),
  * so the live call keeps its state when the flat phone becomes the 3D one.
- * Three.js loads after the first interaction or 3.5 s, only between calls,
- * and never with Save-Data or without WebGL.
+ * Three.js loads after the first interaction, in idle time, only between
+ * calls, and never with Save-Data or without WebGL.
  */
 export function Device({ ringing, idle, children }: { ringing: boolean; idle: boolean; children: ReactNode }) {
   const [host] = useState(() => document.createElement("div"));
@@ -47,26 +39,16 @@ export function Device({ ringing, idle, children }: { ringing: boolean; idle: bo
   }, []);
 
   useEffect(() => {
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-    if (saveData || !webglOk()) return;
+    if (!can3D()) return;
     let cancelled = false;
-    let started = false;
     let retry = 0;
-    const events = ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"] as const;
-    const stopListening = () => {
-      for (const e of events) window.removeEventListener(e, start);
-      window.clearTimeout(timer);
-    };
-    function start() {
-      if (started || cancelled) return;
+    const start = () => {
+      if (cancelled) return;
       if (!idleRef.current) {
         // Never move the screen mid-call; try again when the call is over.
-        window.clearTimeout(retry);
         retry = window.setTimeout(start, 2000);
         return;
       }
-      started = true;
-      stopListening();
       void import("./phoneScene").then(({ mountPhone }) => {
         if (cancelled || !stage.current) return;
         try {
@@ -79,12 +61,11 @@ export function Device({ ringing, idle, children }: { ringing: boolean; idle: bo
           // Stay flat.
         }
       });
-    }
-    for (const e of events) window.addEventListener(e, start, { once: true, passive: true });
-    const timer = window.setTimeout(start, 3500);
+    };
+    const cancelLoad = afterFirstInteraction(start);
     return () => {
       cancelled = true;
-      stopListening();
+      cancelLoad();
       window.clearTimeout(retry);
       if (handle.current) {
         handle.current.dispose();

@@ -224,6 +224,7 @@ export function mountPhone(
   io.observe(container);
 
   let raf = 0;
+  let compiled = false;
   let first = true;
   const start = performance.now();
   const draw = () => {
@@ -260,16 +261,26 @@ export function mountPhone(
     loop();
   };
   const loop = () => {
-    if (raf || !visible || document.hidden) return;
+    if (raf || !compiled || !visible || document.hidden) return;
     // With reduced motion, draw only when something changed.
     if (opts.reducedMotion && !dirty && !first) return;
     raf = requestAnimationFrame(draw);
   };
   const onVis = () => loop();
   document.addEventListener("visibilitychange", onVis);
-  ro.observe(container);
+  // Compile shaders off the main thread where the browser can, then start drawing.
+  let disposed = false;
   resize();
-  loop();
+  void gl
+    .compileAsync(scene, camera)
+    .catch(() => undefined)
+    .then(() => {
+      if (disposed) return;
+      compiled = true;
+      ro.observe(container);
+      resize();
+      loop();
+    });
 
   return {
     setRinging(r) {
@@ -284,6 +295,7 @@ export function mountPhone(
       loop();
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

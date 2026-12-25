@@ -1,20 +1,12 @@
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { ThaliMeter } from "../../components/ThaliMeter";
+import { afterFirstInteraction, can3D } from "./lazy";
 import type { ThaliHandle } from "./thaliScene";
 
-function webglOk(): boolean {
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
 /**
- * The 3D steel thali. Shows the SVG meter first; Three.js loads on the first
- * interaction (or after a few idle seconds) so the page stays fast on phones.
+ * The 3D steel thali. Shows the SVG meter first; Three.js loads after the first
+ * interaction, in idle time and after the phone, so the page stays fast on phones.
  */
 export function ThaliCanvas({ value, label }: { value: number | null; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,14 +20,9 @@ export function ThaliCanvas({ value, label }: { value: number | null; label: str
   }, [value]);
 
   useEffect(() => {
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-    if (saveData || !webglOk()) return;
+    if (!can3D()) return;
     let cancelled = false;
-    let started = false;
     const start = () => {
-      if (started) return;
-      started = true;
-      cleanupTriggers();
       void import("./thaliScene").then(({ mountThali }) => {
         if (cancelled || !canvas.current) return;
         try {
@@ -46,16 +33,11 @@ export function ThaliCanvas({ value, label }: { value: number | null; label: str
         }
       });
     };
-    const events = ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"] as const;
-    for (const e of events) window.addEventListener(e, start, { once: true, passive: true });
-    const idle = window.setTimeout(start, 3500);
-    function cleanupTriggers() {
-      for (const e of events) window.removeEventListener(e, start);
-      window.clearTimeout(idle);
-    }
+    // After the phone, so the two scenes never compile at the same moment.
+    const cancelLoad = afterFirstInteraction(start, 900);
     return () => {
       cancelled = true;
-      cleanupTriggers();
+      cancelLoad();
       handle.current?.dispose();
       handle.current = null;
     };
