@@ -438,6 +438,10 @@ export async function finishPhoneCall(executionId: string): Promise<"pending" | 
   console.log(`[phone] ${JSON.stringify({ status: e.status, end: endReason, s: summary.durationSeconds, inr: Number(costInr.toFixed(3)), bolnaInr: Number(bolnaCost.toFixed(3)), moods: summary.moods, blocked })}`);
   if ((await redis().get<string>(activeKey(row.userId))) === row.id) await redis().del(activeKey(row.userId));
 
+  // The phone line failed on a reminder: ring the installed app instead, so the reminder still reaches them.
+  if (endReason === "error" && row.mode === "scheduled") {
+    await pushToUser(row.userId, { kind: "call", title: "Mummy (AI) is calling", body: "Khaana khaya?", url: `/app/call?mode=scheduled&kind=${row.reminderKind ?? "lunch"}`, tag: `kk-call-retry-${row.id}` }, 180).catch(() => 0);
+  }
   // A missed reminder call becomes a voice note, like in the app.
   if (endReason === "no_answer" && row.mode === "scheduled") {
     const [p] = await db().select({ language: schema.profile.language }).from(schema.profile).where(eq(schema.profile.userId, row.userId)).limit(1);

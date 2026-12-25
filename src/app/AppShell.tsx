@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { InstallPrompt } from "./InstallPrompt";
 import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router";
 import { z } from "zod";
 import { BrandMark } from "../components/BrandMark";
@@ -126,6 +127,7 @@ function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
           </div>
         </header>
         <main id="app-main" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-28 pt-8 outline-none sm:px-8 lg:pb-16 lg:pt-14">
+          <InstallPrompt />
           {children}
         </main>
       </div>
