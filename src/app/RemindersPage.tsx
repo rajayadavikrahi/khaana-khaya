@@ -70,7 +70,7 @@ export function NotificationSetup() {
   };
 
   return (
-    <section aria-labelledby="notif-title" className="border border-line p-5">
+    <section aria-labelledby="notif-title" className="rounded-2xl border border-line p-5">
       <h2 id="notif-title" className="text-h3 font-light">
         How Mummy calls you
       </h2>
@@ -153,7 +153,7 @@ function ReminderRow({ r, onSaved }: { r: Reminder; onSaved: (msg: string) => vo
         </label>
         <label className="flex items-center gap-2">
           <span className="sr-only">{names[r.kind]} time</span>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-11 border border-line-strong bg-bg px-2" />
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-11 rounded-lg border border-line-strong bg-bg px-2" />
         </label>
       </div>
       <fieldset className="mt-3">
@@ -173,7 +173,7 @@ function ReminderRow({ r, onSaved }: { r: Reminder; onSaved: (msg: string) => vo
       {r.kind === "medicine" && (
         <label className="mt-3 block">
           <span className="text-small text-fg-muted">Medicine name (Mummy only reminds; she never advises)</span>
-          <input value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} className="mt-1 block min-h-11 w-full border border-line-strong bg-bg px-3" />
+          <input value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border border-line-strong bg-bg px-3" />
         </label>
       )}
       {dirty && (
@@ -228,7 +228,7 @@ export function RemindersPage() {
                 await load();
               });
             }}
-            className="border border-line-strong p-4 text-left transition-colors hover:border-accent disabled:opacity-60"
+            className="rounded-xl border border-line-strong p-4 text-left transition-colors hover:border-accent disabled:opacity-60"
           >
             <span className="block text-lead">{p.label}</span>
             <span className="mt-1 block text-small text-fg-muted">{presetSummary(p.kinds)}</span>
@@ -249,7 +249,7 @@ export function RemindersPage() {
               }} />
             ))}
           </ul>
-          <section aria-labelledby="quiet-title" className="mt-8 border border-line p-5">
+          <section aria-labelledby="quiet-title" className="mt-8 rounded-2xl border border-line p-5">
             <h2 id="quiet-title" className="text-h3 font-light">
               Quiet hours
             </h2>
@@ -257,11 +257,11 @@ export function RemindersPage() {
             <div className="mt-4 flex flex-wrap items-end gap-4">
               <label>
                 <span className="block text-small text-fg-muted">From</span>
-                <input type="time" value={quiet.quietStart} onChange={(e) => setQuiet({ ...quiet, quietStart: e.target.value })} className="min-h-11 border border-line-strong bg-bg px-2" />
+                <input type="time" value={quiet.quietStart} onChange={(e) => setQuiet({ ...quiet, quietStart: e.target.value })} className="min-h-11 rounded-lg border border-line-strong bg-bg px-2" />
               </label>
               <label>
                 <span className="block text-small text-fg-muted">To</span>
-                <input type="time" value={quiet.quietEnd} onChange={(e) => setQuiet({ ...quiet, quietEnd: e.target.value })} className="min-h-11 border border-line-strong bg-bg px-2" />
+                <input type="time" value={quiet.quietEnd} onChange={(e) => setQuiet({ ...quiet, quietEnd: e.target.value })} className="min-h-11 rounded-lg border border-line-strong bg-bg px-2" />
               </label>
               <button type="button" className="btn btn-line" onClick={() => void saveQuiet()}>
                 Save quiet hours

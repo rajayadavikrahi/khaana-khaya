@@ -71,7 +71,7 @@ export function HistoryPage() {
       <p className="mt-3 max-w-[56ch] text-fg-muted">
         Call audio is never stored. Transcripts are encrypted, only you can see them, and they're deleted after {limits.retention.transcriptDays} days.
       </p>
-      {calls?.length === 0 && <p className="mt-8 border border-line p-5 text-fg-muted">No calls yet. Tap “Call me now” on Home to have your first one.</p>}
+      {calls?.length === 0 && <p className="mt-8 rounded-2xl border border-line p-5 text-fg-muted">No calls yet. Tap “Call me now” on Home to have your first one.</p>}
       <ul className="mt-8 border-t border-line">
         {calls?.map((c) => {
           const chip = resultChip(c.result, c.dodged, c.endReason);

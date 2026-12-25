@@ -80,9 +80,9 @@ export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonEleme
       initial={reduce ? false : { opacity: 0, y: 40, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.9, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="relative mx-auto max-w-5xl border border-neel-line bg-bg shadow-[0_40px_120px_-40px_rgba(46,59,224,0.35)]"
+      className="relative mx-auto max-w-5xl rounded-2xl border border-brand-line bg-bg shadow-[0_40px_120px_-40px_rgba(255,102,0,0.35)] overflow-hidden"
     >
-      <div className="flex items-center justify-between border-b border-neel-line px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-brand-line px-4 py-2.5">
         <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-muted">
           <span aria-hidden="true" className="size-2 rounded-full bg-hara motion-safe:animate-pulse" />
           Live demo, a real call
@@ -90,7 +90,7 @@ export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonEleme
         <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-fg-muted">Sarvam AI</p>
       </div>
       <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="border-b border-neel-line bg-accent-soft px-4 py-8 md:border-b-0 md:border-r">
+        <div className="border-b border-brand-line bg-accent-soft px-4 py-8 md:border-b-0 md:border-r">
           <Phone answerRef={answerRef} onMeter={onMeter} />
         </div>
         <div className="flex flex-col px-5 py-6 sm:px-8">

@@ -73,7 +73,7 @@ function SundayNote() {
     if (r.ok) await load();
   };
   return (
-    <section aria-labelledby="sunday-title" className="mt-8 border border-line p-5">
+    <section aria-labelledby="sunday-title" className="mt-8 rounded-2xl border border-line p-5">
       <h2 id="sunday-title" className="text-h3 font-light">
         Sunday note for Mummy
       </h2>
@@ -83,7 +83,7 @@ function SundayNote() {
           <label htmlFor="sunday-text" className="sr-only">
             Note text
           </label>
-          <textarea id="sunday-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={5} className="mt-4 block w-full border border-line-strong bg-bg p-3" />
+          <textarea id="sunday-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={5} className="mt-4 block w-full rounded-lg border border-line-strong bg-bg p-3" />
           <div className="mt-3 flex flex-wrap gap-3">
             <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
               Send on WhatsApp
@@ -151,7 +151,7 @@ export function HomePage() {
       <Setup onProgress={() => void loadHome()} />
 
       {home && home.dodges >= 3 && (
-        <section className="mt-8 border-2 border-mirchi p-5" aria-label="Dodges today">
+        <section className="mt-8 rounded-2xl border-2 border-mirchi p-5" aria-label="Dodges today">
           <p className="text-lead">
             {home.dodges} dodges today.{home.mummyAlerted ? " The real Mummy has been told." : ""}
           </p>
@@ -168,7 +168,7 @@ export function HomePage() {
       )}
 
       <div className="mt-10 grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-labelledby="today-title" className="border border-line p-5">
+        <section aria-labelledby="today-title" className="rounded-2xl border border-line p-5">
           <h2 id="today-title" className="text-h3 font-light">
             Today
           </h2>
@@ -188,7 +188,7 @@ export function HomePage() {
             })}
           </ul>
         </section>
-        <section aria-labelledby="streak-title" className="border border-line p-5">
+        <section aria-labelledby="streak-title" className="rounded-2xl border border-line p-5">
           <h2 id="streak-title" className="text-h3 font-light">
             Streak
           </h2>

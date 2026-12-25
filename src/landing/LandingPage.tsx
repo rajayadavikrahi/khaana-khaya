@@ -44,11 +44,11 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
 function SectionHead({ id, label, title, intro, light = false }: { id: string; label: string; title: ReactNode; intro?: ReactNode; light?: boolean }) {
   return (
     <Reveal>
-      <p className={`font-mono text-label uppercase tracking-[0.1em] ${light ? "text-white/70" : "text-accent-text"}`}>{label}</p>
+      <p className={`font-mono text-label uppercase tracking-[0.1em] ${light ? "text-ink/80" : "text-accent-text"}`}>{label}</p>
       <h2 id={id} className="mt-3 text-h2 font-light leading-[1.02] tracking-[-0.035em] [text-wrap:balance]">
         {title}
       </h2>
-      {intro && <p className={`mt-4 max-w-[46ch] ${light ? "text-white/80" : "text-fg-muted"}`}>{intro}</p>}
+      {intro && <p className={`mt-4 max-w-[46ch] ${light ? "text-ink/85" : "text-fg-muted"}`}>{intro}</p>}
     </Reveal>
   );
 }
@@ -268,7 +268,7 @@ function LanguageMarquee() {
   const row = [...names, ...names];
   return (
     <div className="relative overflow-hidden border-y border-line py-6 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]" aria-hidden="true">
-      <div className="flex w-max gap-10 text-display font-extralight leading-none tracking-[-0.03em] text-[#7a83ec] motion-safe:animate-[marquee_40s_linear_infinite]">
+      <div className="flex w-max gap-10 text-display font-extralight leading-none tracking-[-0.03em] text-accent-display motion-safe:animate-[marquee_40s_linear_infinite]">
         {row.map((n, i) => (
           <span key={`${n}-${i}`}>{n}</span>
         ))}
@@ -332,7 +332,7 @@ export function LandingPage() {
               initial={reduce ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease }}
-              className="mx-auto inline-flex items-center gap-2 border border-neel-line bg-accent-soft px-3 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent-text"
+              className="mx-auto inline-flex items-center gap-2 border border-brand-line bg-accent-soft px-3 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent-text"
             >
               <span aria-hidden="true" className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" />
               For everyone living away from home
@@ -341,7 +341,7 @@ export function LandingPage() {
               {words.map((w, i) => (
                 <span key={w} className={`inline-block overflow-hidden pb-[0.08em] align-bottom ${i === 0 ? "mr-[0.22em]" : ""}`}>
                   <motion.span
-                    className={`inline-block ${i === 1 ? "text-accent-text" : ""}`}
+                    className={`inline-block ${i === 1 ? "text-accent-display" : ""}`}
                     initial={reduce ? false : { y: "105%" }}
                     animate={{ y: "0%" }}
                     transition={{ duration: 1, delay: 0.1 + i * 0.12, ease }}
@@ -389,8 +389,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Neel band: the rules, as working demos */}
-        <section id="rules" aria-labelledby="rules-title" className="bg-neel text-white">
+        {/* Orange band: the rules, as working demos */}
+        <section id="rules" aria-labelledby="rules-title" className="bg-brand text-ink">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
             <SectionHead
               id="rules-title"
@@ -519,18 +519,18 @@ export function LandingPage() {
         </section>
 
         {/* CTA */}
-        <section aria-labelledby="cta" className="relative overflow-hidden bg-neel text-white">
-          <Halftone className="absolute inset-0 h-full w-full opacity-30" anchors={ctaDots} color="#ffffff" spacing={12} />
+        <section aria-labelledby="cta" className="relative overflow-hidden bg-brand text-ink">
+          <Halftone className="absolute inset-0 h-full w-full opacity-30" anchors={ctaDots} color="#17120e" spacing={12} />
           <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-8 px-4 py-20 sm:px-6 md:flex-row md:items-end md:justify-between md:py-28">
             <div>
-              <p className="font-mono text-label uppercase tracking-[0.1em] text-white/70">She's waiting</p>
+              <p className="font-mono text-label uppercase tracking-[0.1em] text-ink/80">She's waiting</p>
               <h2 id="cta" className="mt-3 text-h2 font-extralight leading-[1.02] tracking-[-0.04em]">
                 Pick up.
                 <br />
                 She's calling.
               </h2>
             </div>
-            <Magnetic onClick={goToCall} className="btn min-h-14 bg-white px-7 text-lead text-ink hover:bg-haldi">
+            <Magnetic onClick={goToCall} className="btn min-h-14 bg-ink px-7 text-lead text-white hover:bg-[#2e241d]">
               Answer the demo call
             </Magnetic>
           </div>

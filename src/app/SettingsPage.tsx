@@ -59,7 +59,7 @@ export function SettingsPage() {
       <form onSubmit={(e) => void save(e)} className="mt-8 max-w-lg space-y-6" noValidate>
         <label className="block">
           <span>What Mummy calls you (if she gave no nickname)</span>
-          <input value={form.firstName} maxLength={40} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+          <input value={form.firstName} maxLength={40} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
         </label>
         <fieldset className="">
           <legend>How should Mummy talk to you?</legend>
@@ -72,7 +72,7 @@ export function SettingsPage() {
                 ["neutral", "Keep it neutral"],
               ] as const
             ).map(([id, label]) => (
-              <label key={id} className={`cursor-pointer border px-3 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${form.addressAs === id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
+              <label key={id} className={`cursor-pointer rounded-lg border px-3 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${form.addressAs === id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
                 <input type="radio" name="address-as" className="sr-only" checked={form.addressAs === id} onChange={() => setForm({ ...form, addressAs: id })} />
                 {label}
               </label>
@@ -85,7 +85,7 @@ export function SettingsPage() {
             {languages
               .filter((l) => l.enabled)
               .map((l) => (
-                <label key={l.id} className={`cursor-pointer border px-4 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${form.language === l.id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
+                <label key={l.id} className={`cursor-pointer rounded-lg border px-4 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${form.language === l.id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
                   <input type="radio" name="lang" className="sr-only" checked={form.language === l.id} onChange={() => setForm({ ...form, language: l.id })} />
                   {l.nativeName}
                 </label>
@@ -103,11 +103,11 @@ export function SettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span>Mummy's phone</span>
-            <input type="tel" value={form.mummyPhone} onChange={(e) => setForm({ ...form, mummyPhone: e.target.value })} className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+            <input type="tel" value={form.mummyPhone} onChange={(e) => setForm({ ...form, mummyPhone: e.target.value })} className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
           </label>
           <label className="block">
             <span>Your phone</span>
-            <input type="tel" value={form.userPhone} onChange={(e) => setForm({ ...form, userPhone: e.target.value })} className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+            <input type="tel" value={form.userPhone} onChange={(e) => setForm({ ...form, userPhone: e.target.value })} className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
           </label>
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -152,7 +152,7 @@ export function SettingsPage() {
         </ul>
       </section>
 
-      <section className="mt-12 max-w-lg border-2 border-fg p-5" aria-labelledby="delete-title">
+      <section className="mt-12 max-w-lg rounded-2xl border-2 border-fg p-5" aria-labelledby="delete-title">
         <h2 id="delete-title" className="text-h3 font-light">
           Delete my account
         </h2>
@@ -161,7 +161,7 @@ export function SettingsPage() {
         </p>
         <label className="mt-4 block">
           <span>Type DELETE to confirm</span>
-          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+          <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
         </label>
         <button type="button" className="btn btn-line mt-4" disabled={confirmText !== "DELETE" || deleting} onClick={() => void remove()}>
           {deleting ? "Deleting…" : "Delete everything"}

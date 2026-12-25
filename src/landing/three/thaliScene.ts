@@ -148,7 +148,7 @@ export function mountThali(canvas: HTMLCanvasElement, opts: { reducedMotion: boo
   gauge.add(zone);
   const needlePivot = new Group();
   gauge.add(needlePivot);
-  const needle = new Mesh(new ConeGeometry(0.045, r * 0.98, 6), new MeshStandardMaterial({ color: "#0A0F2C", roughness: 0.3, metalness: 0.2 }));
+  const needle = new Mesh(new ConeGeometry(0.045, r * 0.98, 6), new MeshStandardMaterial({ color: "#17120E", roughness: 0.3, metalness: 0.2 }));
   needle.rotation.z = -Math.PI / 2;
   needle.position.set(r * 0.49, 0.03, 0);
   needlePivot.add(needle);

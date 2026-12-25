@@ -17,7 +17,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="inline-flex size-11 items-center justify-center border border-line text-fg hover:border-fg"
+      className="inline-flex size-11 items-center justify-center rounded-lg border border-line text-fg hover:border-fg"
       aria-label={`Switch to ${next} mode`}
       onClick={() => {
         setTheme(next);

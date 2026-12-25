@@ -26,7 +26,7 @@ const green = "#30d158";
 const red = "#ff3b30";
 const font = `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, var(--font-sans)`;
 const wallpaper =
-  "radial-gradient(120% 70% at 10% 0%, #8f2147 0%, rgba(143,33,71,0) 60%), radial-gradient(90% 60% at 100% 100%, rgba(46,59,224,0.75) 0%, rgba(46,59,224,0) 65%), radial-gradient(50% 35% at 45% 55%, rgba(245,180,0,0.16) 0%, rgba(245,180,0,0) 70%), #14070d";
+  "radial-gradient(120% 70% at 10% 0%, #8f2147 0%, rgba(143,33,71,0) 60%), radial-gradient(90% 60% at 100% 100%, rgba(255,102,0,0.55) 0%, rgba(255,102,0,0) 65%), radial-gradient(50% 35% at 45% 55%, rgba(245,180,0,0.16) 0%, rgba(245,180,0,0) 70%), #14070d";
 
 function mmss(s: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

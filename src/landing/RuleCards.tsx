@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { hardLimitBroken } from "../../shared/safety";
 import { BrandMark } from "../components/BrandMark";
 
-/** White square cards on the neel band, each a small working demo of one rule. */
+/** White cards on the orange band, each a small working demo of one rule. */
 
 function Card({ label, title, children, foot, delay = 0 }: { label: string; title: string; children: ReactNode; foot: ReactNode; delay?: number }) {
   const reduce = useReducedMotion() ?? false;
@@ -13,12 +13,12 @@ function Card({ label, title, children, foot, delay = 0 }: { label: string; titl
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
-      className="flex flex-col bg-white p-5 text-ink sm:p-6"
+      className="flex flex-col rounded-2xl bg-white p-5 text-ink sm:p-6"
     >
-      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#4a5070]">{label}</p>
+      <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#5b5048]">{label}</p>
       <h3 className="mt-2 text-h3 font-light leading-tight tracking-[-0.015em]">{title}</h3>
       <div className="mt-5 flex-1">{children}</div>
-      <div className="mt-5 border-t border-[#e4e6ef] pt-4 text-small text-[#4a5070]">{foot}</div>
+      <div className="mt-5 border-t border-[#ece6e0] pt-4 text-small text-[#5b5048]">{foot}</div>
     </motion.article>
   );
 }
@@ -43,7 +43,7 @@ export function DodgeRuleCard() {
               key={i}
               layout
               className={`grid h-12 flex-1 place-items-center border font-mono text-[0.625rem] uppercase tracking-[0.08em] ${
-                d === "dodged" ? "border-[#e0352b] bg-[#fdeceb] text-[#c0281f]" : d === "ate" ? "border-[#12a15a] bg-[#e8f7ef] text-[#0b7a42]" : "border-dashed border-[#c7cbdc] text-[#9aa0b8]"
+                d === "dodged" ? "border-[#e0352b] bg-[#fdeceb] text-[#c0281f]" : d === "ate" ? "border-[#12a15a] bg-[#e8f7ef] text-[#0b7a42]" : "border-dashed border-[#d3c9c0] text-[#9aa0b8]"
               }`}
             >
               {d === "dodged" ? "Dodged" : d === "ate" ? "Ate" : `Call ${i + 1}`}
@@ -70,7 +70,7 @@ export function DodgeRuleCard() {
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8 }}
-            className="mt-4 flex items-start gap-3 border border-[#e4e6ef] bg-[#f6f7fb] p-3 shadow-[0_12px_30px_-18px_rgba(10,15,44,0.5)]"
+            className="mt-4 flex items-start gap-3 border border-[#ece6e0] bg-[#faf7f4] p-3 shadow-[0_12px_30px_-18px_rgba(10,15,44,0.5)]"
             role="status"
           >
             <BrandMark size={28} />
@@ -95,7 +95,7 @@ export function ConsentCodeCard() {
       title="Consent with a code no recording can know."
       foot={<>Saaras writes down what she said and Prism checks the permission and the code. Files can't be uploaded, and she can delete her voice forever.</>}
     >
-      <p className="border border-[#e4e6ef] bg-[#f6f7fb] p-4 text-lead leading-snug">
+      <p className="border border-[#ece6e0] bg-[#faf7f4] p-4 text-lead leading-snug">
         “I am [her name], and I allow Khaana Khaya to use my voice for calls to [your name]. My code is{" "}
         <AnimatePresence mode="popLayout">
           <motion.span
@@ -103,17 +103,17 @@ export function ConsentCodeCard() {
             initial={reduce ? false : { y: -18, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 18, opacity: 0 }}
-            className="inline-block bg-[#f5b400] px-1.5 font-mono font-medium text-[#0a0f2c]"
+            className="inline-block bg-[#f5b400] px-1.5 font-mono font-medium text-[#17120e]"
           >
             {code}
           </motion.span>
         </AnimatePresence>
         .”
       </p>
-      <button type="button" className="btn btn-line mt-4 min-h-10 border-[#c7cbdc] px-3 text-ink hover:border-ink" onClick={() => setCode(11 + Math.floor(Math.random() * 89))}>
+      <button type="button" className="btn btn-line mt-4 min-h-10 border-[#d3c9c0] px-3 text-ink hover:border-ink" onClick={() => setCode(11 + Math.floor(Math.random() * 89))}>
         New code
       </button>
-      <p className="mt-3 text-small text-[#4a5070]">Every attempt gets a fresh code, so a WhatsApp voice note from last week can never pass.</p>
+      <p className="mt-3 text-small text-[#5b5048]">Every attempt gets a fresh code, so a WhatsApp voice note from last week can never pass.</p>
     </Card>
   );
 }
@@ -131,7 +131,7 @@ export function HardLimitCard() {
       title="Some things Mummy will never say."
       foot={<>This is the same filter every sentence passes before it's spoken. Reminders like “don't skip your medicine” are allowed.</>}
     >
-      <label htmlFor="limit-try" className="text-small text-[#4a5070]">
+      <label htmlFor="limit-try" className="text-small text-[#5b5048]">
         Type something Mummy might say
       </label>
       <input
@@ -139,7 +139,7 @@ export function HardLimitCard() {
         value={text}
         maxLength={120}
         onChange={(e) => setText(e.target.value)}
-        className="mt-1 block min-h-12 w-full border border-[#c7cbdc] bg-white px-3 text-ink outline-none focus:border-[#2e3be0]"
+        className="mt-1 block min-h-12 w-full border border-[#d3c9c0] bg-white px-3 text-ink outline-none focus:border-[#ff6600]"
       />
       <div className="mt-3 min-h-12" aria-live="polite">
         {text.trim() &&
@@ -151,7 +151,7 @@ export function HardLimitCard() {
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {tryLines.map((l) => (
-          <button key={l} type="button" className="border border-[#e4e6ef] px-2 py-1 text-small hover:border-[#2e3be0]" onClick={() => setText(l)}>
+          <button key={l} type="button" className="border border-[#ece6e0] px-2 py-1 text-small hover:border-[#ff6600]" onClick={() => setText(l)}>
             {l}
           </button>
         ))}

@@ -50,9 +50,9 @@ const navItems: { to: string; label: string; icon: IconName; end?: boolean }[] =
 ];
 
 const side = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 px-3 transition-colors ${isActive ? "bg-fg/[0.07] text-fg" : "text-fg-muted hover:bg-fg/[0.04] hover:text-fg"}`;
+  `flex min-h-11 items-center gap-3 rounded-xl px-3 transition-colors ${isActive ? "bg-bg text-fg shadow-[0_1px_2px_rgba(23,18,14,0.06)] ring-1 ring-line [&>svg]:text-accent-text" : "text-fg-muted hover:bg-bg/70 hover:text-fg"}`;
 const tab = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] ${isActive ? "text-accent-text" : "text-fg-muted"}`;
+  `relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] ${isActive ? "text-accent-text before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:rounded-full before:bg-accent" : "text-fg-muted"}`;
 
 /** Signed-in layout: a sidebar on wide screens, a bottom tab bar on phones. */
 function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
@@ -64,10 +64,13 @@ function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-3 py-5 lg:flex" aria-label="Sidebar">
-        <a href="/" className="flex items-center gap-2.5 px-3 font-medium">
-          <BrandMark size={28} />
-          Khaana Khaya?
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-3 py-5 lg:flex" aria-label="Sidebar">
+        <a href="/" className="flex items-center gap-2.5 px-3">
+          <BrandMark size={32} />
+          <span className="leading-tight">
+            <span className="block font-medium">Khaana Khaya?</span>
+            <span className="block text-[0.75rem] text-fg-muted">Mummy is on call</span>
+          </span>
         </a>
         <nav aria-label="App" className="mt-8 grid gap-1">
           {navItems.map((n) => (
@@ -78,12 +81,12 @@ function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
           ))}
         </nav>
         <div className="mt-auto flex min-w-0 flex-col gap-1">
-          <a href="/docs" className="flex min-h-11 items-center gap-3 px-3 text-fg-muted hover:bg-fg/[0.04] hover:text-fg">
+          <a href="/docs" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-fg-muted hover:bg-bg/70 hover:text-fg">
             <Icon name="book" />
             Help and docs
           </a>
           <div className="mt-3 flex items-center gap-3 border-t border-line px-3 pt-4">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center bg-accent font-medium text-white">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-medium text-ink">
               {first.slice(0, 1).toUpperCase()}
             </span>
             <span className="min-w-0 flex-1">

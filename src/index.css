@@ -16,19 +16,19 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Neel and Haldi: indigo and turmeric, the classic Indian block-print pair.
- * neel #2E3BE0 is the brand colour (white text on it passes WCAG AA);
- * haldi #F5B400 is the highlight, always with ink text; thali steel for metal;
- * mirchi only for excuses, hara only for "eaten".
+ * YC orange: #FF6600 is the brand fill, always with ink text on it (6.3:1).
+ * Large orange words use #F26522 (3.2:1, large text only); small orange text
+ * uses #C2410C (5.2:1). Haldi stays as the highlight, thali steel for metal,
+ * mirchi only for excuses, hara only for "eaten". Warm neutrals throughout.
  */
 :root {
-  --ink: #0a0f2c;
+  --ink: #17120e;
   --white: #ffffff;
-  --steel: #e7e9ee;
-  --neel: #2e3be0;
-  --neel-strong: #2330c2;
-  --neel-soft: #eef0ff;
-  --neel-line: #d9ddff;
+  --steel: #ebe7e3;
+  --brand: #ff6600;
+  --brand-strong: #e85d00;
+  --brand-soft: #fff2e8;
+  --brand-line: #ffd8bd;
   --haldi: #f5b400;
   --mirchi: #e0352b;
   --hara: #12a15a;
@@ -36,30 +36,33 @@
   /* Semantic tokens: light */
   --bg: var(--white);
   --fg: var(--ink);
-  --fg-muted: #4a5070;
-  --surface: #f6f7fb;
-  --line: #e4e6ef;
-  --line-strong: #c7cbdc;
+  --fg-muted: #5b5048;
+  --surface: #faf7f4;
+  --line: #ece6e0;
+  --line-strong: #d3c9c0;
   --paper: #ffffff;
-  --accent: var(--neel);
-  --accent-text: var(--neel);
-  --accent-soft: var(--neel-soft);
+  --accent: var(--brand);
+  --accent-text: #c2410c;
+  --accent-display: #f26522;
+  --accent-soft: var(--brand-soft);
   --mirchi-text: #c0281f;
   --hara-text: #0b7a42;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #070a1f;
-  --fg: #edf0ff;
-  --fg-muted: #a3aad6;
-  --surface: #0f1435;
-  --line: #1f2650;
-  --line-strong: #323b70;
-  --paper: #0f1435;
-  --accent: #4f5cff;
-  --accent-text: #9aa4ff;
-  --accent-soft: #151c48;
+  --bg: #110e0c;
+  --fg: #f6efe8;
+  --fg-muted: #b5a99f;
+  --surface: #1a1512;
+  --line: #2b241e;
+  --line-strong: #40362e;
+  --paper: #1a1512;
+  --accent: #ff6a10;
+  --accent-text: #ff9a5c;
+  --accent-display: #ff7a1f;
+  --accent-soft: #2a1a0f;
+  --brand-line: #4a2a14;
   --mirchi-text: #ff7a6e;
   --hara-text: #4cd38f;
   color-scheme: dark;
@@ -68,10 +71,11 @@
 @theme inline {
   --color-ink: var(--ink);
   --color-steel: var(--steel);
-  --color-neel: var(--neel);
-  --color-neel-strong: var(--neel-strong);
-  --color-neel-soft: var(--neel-soft);
-  --color-neel-line: var(--neel-line);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-line: var(--brand-line);
+  --color-accent-display: var(--accent-display);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
@@ -123,11 +127,10 @@
     background: var(--haldi);
     color: var(--ink);
   }
-  /* One visible focus style everywhere: a haldi ring with ink inside, readable on light and dark. */
+  /* One visible focus style everywhere: a ring in the text colour, so it shows on orange, light and dark. */
   :focus-visible {
-    outline: 3px solid var(--haldi);
+    outline: 3px solid var(--fg);
     outline-offset: 3px;
-    box-shadow: 0 0 0 1px var(--ink);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -158,6 +161,7 @@
     gap: 0.5rem;
     min-height: 3rem;
     padding: 0 1.25rem;
+    border-radius: 0.625rem;
     font-weight: 500;
     border: 1px solid transparent;
     transition: background-color 120ms, border-color 120ms;
@@ -169,13 +173,13 @@
   .btn-haldi:hover {
     background: #ffc21a;
   }
-  /* Primary action: neel with white text. */
+  /* Primary action: orange with ink text. */
   .btn-primary {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--ink);
   }
   .btn-primary:hover {
-    background: var(--neel-strong);
+    background: var(--brand-strong);
   }
   .btn-line {
     border-color: var(--line-strong);

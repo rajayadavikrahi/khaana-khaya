@@ -70,12 +70,12 @@ export function MummyPage() {
         </section>
       )}
 
-      <form onSubmit={(e) => void create(e)} className="mt-8 max-w-lg border border-line p-5" noValidate>
+      <form onSubmit={(e) => void create(e)} className="mt-8 max-w-lg rounded-2xl border border-line p-5" noValidate>
         <fieldset>
           <legend className="font-medium">Her language</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {live.map((l) => (
-              <label key={l.id} className={`cursor-pointer border px-4 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${lang === l.id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
+              <label key={l.id} className={`cursor-pointer rounded-lg border px-4 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${lang === l.id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
                 <input type="radio" name="mummy-lang" value={l.id} checked={lang === l.id} onChange={() => setLang(l.id)} className="sr-only" />
                 {l.nativeName}
               </label>
@@ -94,12 +94,12 @@ export function MummyPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span>Mummy's phone</span>
-            <input type="tel" inputMode="tel" autoComplete="off" value={mummyPhone} onChange={(e) => setMummyPhone(e.target.value)} placeholder="+91 …" className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+            <input type="tel" inputMode="tel" autoComplete="off" value={mummyPhone} onChange={(e) => setMummyPhone(e.target.value)} placeholder="+91 …" className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
             <span className="text-small text-fg-muted">For your one-tap “Call Mummy” button.</span>
           </label>
           <label className="block">
             <span>Your phone</span>
-            <input type="tel" inputMode="tel" autoComplete="tel" value={userPhone} onChange={(e) => setUserPhone(e.target.value)} placeholder="+91 …" className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
+            <input type="tel" inputMode="tel" autoComplete="tel" value={userPhone} onChange={(e) => setUserPhone(e.target.value)} placeholder="+91 …" className="mt-1 block min-h-12 w-full rounded-lg border border-line-strong bg-bg px-3" />
             <span className="text-small text-fg-muted">So her alert can say “Call him?”. Optional.</span>
           </label>
         </div>
@@ -111,7 +111,7 @@ export function MummyPage() {
       </form>
 
       {link && (
-        <section aria-label="Her link" className="mt-6 max-w-lg border border-fg p-5">
+        <section aria-label="Her link" className="mt-6 max-w-lg rounded-2xl border border-fg p-5">
           <p className="font-medium">Her link is ready.</p>
           <p className="mt-2 break-all font-mono text-small">{link.url}</p>
           <p className="mt-1 text-small text-fg-muted">Expires {new Date(link.expiresAt).toLocaleString()} if she hasn't started.</p>

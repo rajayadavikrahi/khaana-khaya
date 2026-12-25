@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
  * Halftone dot clusters that breathe and part around the cursor. Decorative;
  * pauses when off-screen, and holds still for reduced motion.
  */
-export function Halftone({ className = "", anchors, color = "#2E3BE0", spacing = 11 }: { className?: string; anchors: [number, number, number][]; color?: string; spacing?: number }) {
+export function Halftone({ className = "", anchors, color = "#FF6600", spacing = 11 }: { className?: string; anchors: [number, number, number][]; color?: string; spacing?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduce = useReducedMotion() ?? false;
 
