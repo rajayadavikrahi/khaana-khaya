@@ -26,6 +26,13 @@ export const fixedLines: Partial<Record<LanguageId, FixedLines>> = {
     askPhoto: "अच्छा जी? तो plate की photo भेजो, अभी।",
     stillThere: "Hello? सुनाई दे रहा है?",
   },
+  mr: {
+    aiDisclosure: "मी AI मम्मी आहे, खऱ्या मम्मीपेक्षा कमी रागावते.",
+    timeUp: "चल बाळा, आता मी phone ठेवते. वेळेवर जेवण कर, बरं का?",
+    safeFallback: "अरे, line जरा खराब आहे. फक्त एवढं सांग, जेवण झालं का?",
+    askPhoto: "हो का? मग ताटाचा photo पाठव, आत्ताच.",
+    stillThere: "Hello? ऐकू येतंय का?",
+  },
   en: {
     aiDisclosure: "I am AI Mummy. I get less angry than the real one.",
     timeUp: "Okay beta, I have to go now. Eat on time, okay?",

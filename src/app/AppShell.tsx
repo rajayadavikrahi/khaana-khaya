@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Outlet, useOutletContext } from "react-router";
+import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router";
 import { z } from "zod";
 import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { api } from "../lib/api";
 import { authClient } from "../lib/auth-client";
+import { registerServiceWorker } from "../lib/push";
 import { meSchema, type AppContext, type Me } from "./me";
 
 export function useApp(): AppContext {
@@ -22,22 +23,27 @@ function Frame({ children, nav = false }: { children: ReactNode; nav?: boolean }
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <a href="/" className="flex items-center gap-2 font-medium">
             <BrandMark size={26} />
-            <span className="hidden sm:inline">Khaana Khaya?</span>
+            <span className="hidden md:inline">Khaana Khaya?</span>
           </a>
           {nav && (
-            <nav aria-label="App" className="flex text-[0.9375rem]">
+            <nav aria-label="App" className="flex text-[0.875rem] sm:text-[0.9375rem]">
               <NavLink to="/app" end className={link}>
                 Home
               </NavLink>
               <NavLink to="/app/history" className={link}>
-                History
+                Calls
+              </NavLink>
+              <NavLink to="/app/reminders" className={link}>
+                Reminders
               </NavLink>
               <NavLink to="/app/settings" className={link}>
                 Settings
               </NavLink>
             </nav>
           )}
-          <ThemeToggle />
+          <div className={nav ? "hidden sm:block" : ""}>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main id="app-main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 outline-none">
@@ -139,10 +145,25 @@ function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
   );
 }
 
+const pushMessage = z.object({ type: z.literal("kk-push"), data: z.object({ kind: z.string(), url: z.string() }) });
+
 export function AppShell() {
   const session = authClient.useSession();
+  const navigate = useNavigate();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // If the app is open when Mummy calls, ring full screen.
+  useEffect(() => {
+    if (!session.data || !("serviceWorker" in navigator)) return;
+    void registerServiceWorker();
+    const onMessage = (e: MessageEvent<unknown>) => {
+      const m = pushMessage.safeParse(e.data);
+      if (m.success && m.data.data.kind === "call" && m.data.data.url.startsWith("/app/call")) void navigate(m.data.data.url);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [session.data, navigate]);
 
   const reload = useCallback(async () => {
     const r = await api("/api/me", meSchema);

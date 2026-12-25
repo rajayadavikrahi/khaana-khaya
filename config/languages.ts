@@ -29,7 +29,8 @@ export const languages = [
   { id: "ta", name: "Tamil", nativeName: "தமிழ்", script: "Tamil", sttCode: "ta-IN", cloneCode: "ta-IN", stockSpeaker: null, enabled: false },
   { id: "bn", name: "Bengali", nativeName: "বাংলা", script: "Bengali", sttCode: "bn-IN", cloneCode: "bn-IN", stockSpeaker: null, enabled: false },
   { id: "te", name: "Telugu", nativeName: "తెలుగు", script: "Telugu", sttCode: "te-IN", cloneCode: "te-IN", stockSpeaker: null, enabled: false },
-  { id: "mr", name: "Marathi", nativeName: "मराठी", script: "Devanagari", sttCode: "mr-IN", cloneCode: "mr-IN", stockSpeaker: null, enabled: false },
+  // Enabled after a full fake-caller test call in Marathi passed (bun run test:call --lang mr).
+  { id: "mr", name: "Marathi", nativeName: "मराठी", script: "Devanagari", sttCode: "mr-IN", cloneCode: "mr-IN", stockSpeaker: "ishita_mr_conversational", enabled: true },
   { id: "gu", name: "Gujarati", nativeName: "ગુજરાતી", script: "Gujarati", sttCode: "gu-IN", cloneCode: "gu-IN", stockSpeaker: null, enabled: false },
   { id: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ", script: "Kannada", sttCode: "kn-IN", cloneCode: "kn-IN", stockSpeaker: null, enabled: false },
   { id: "ml", name: "Malayalam", nativeName: "മലയാളം", script: "Malayalam", sttCode: "ml-IN", cloneCode: "ml-IN", stockSpeaker: null, enabled: false },

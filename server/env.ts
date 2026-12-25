@@ -54,6 +54,7 @@ const varSchemas = {
   DATA_ENCRYPTION_KEY: required(base64Of32Bytes),
   VAPID_PUBLIC_KEY: required(nonEmpty),
   VAPID_PRIVATE_KEY: required(nonEmpty),
+  CRON_SECRET: required(z.string({ error: "is not set" }).min(32, { error: "is too short. Run: bun run setup:keys" })),
 } as const;
 
 export type EnvVarName = keyof typeof varSchemas;
@@ -70,6 +71,7 @@ export const envGroups = {
   auth: ["BETTER_AUTH_SECRET", "APP_URL"],
   callTicket: ["CALL_TICKET_SECRET"],
   encryption: ["DATA_ENCRYPTION_KEY"],
+  cron: ["CRON_SECRET"],
 } as const satisfies Record<string, readonly EnvVarName[]>;
 
 export type EnvGroup = keyof typeof envGroups;

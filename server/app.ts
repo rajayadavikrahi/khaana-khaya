@@ -1,8 +1,11 @@
 import { Hono } from "hono";
 import { auth } from "./auth";
-import { env } from "./env";
+import { accountRoutes } from "./routes/account";
 import { bahanaRoutes } from "./routes/bahana";
+import { jobRoutes } from "./routes/jobs";
 import { meRoutes } from "./routes/me";
+import { pushRoutes } from "./routes/push";
+import { remindersRoutes } from "./routes/reminders";
 import { mummyLinkRoutes } from "./routes/mummy-link";
 import { callRoutes } from "./routes/call";
 import { callsRoutes } from "./routes/calls";
@@ -40,12 +43,14 @@ app.route("/spike", spikeRoutes);
 app.route("/call", callRoutes);
 app.route("/bahana", bahanaRoutes);
 app.route("/me", meRoutes);
+app.route("/account", accountRoutes);
 app.route("/calls", callsRoutes);
 app.route("/m", mummyLinkRoutes);
 
 app.on(["GET", "POST"], "/auth/*", (c) => auth().handler(c.req.raw));
 
-/** Public VAPID key so browsers can subscribe to push. */
-app.get("/push/key", (c) => c.json({ key: env("push").VAPID_PUBLIC_KEY }));
+app.route("/push", pushRoutes);
+app.route("/reminders", remindersRoutes);
+app.route("/", jobRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

@@ -201,6 +201,7 @@ callRoutes.get(
             const ctx: UserContext = ticket.sub
               ? await userContext(ticket.sub, ticket.reminderId, language, stock)
               : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, openVoice: stock };
+            if (ctx.reminderKind) await db().update(schema.call).set({ reminderKind: ctx.reminderKind }).where(eq(schema.call.id, ticket.callId));
             if (!raw) return;
             session = new CallSession({
               callId: ticket.callId,

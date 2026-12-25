@@ -143,7 +143,7 @@ export const reminder = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("reminder_user_idx").on(t.userId), index("reminder_next_idx").on(t.nextRunAt)],
+  (t) => [uniqueIndex("reminder_user_kind_idx").on(t.userId, t.kind), index("reminder_next_idx").on(t.nextRunAt)],
 );
 
 export const call = pgTable(

@@ -21,7 +21,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun scripts/db-migrate.ts",
     "test:mummy-flow": "bun tests/mummy-flow.ts",
-    "make:prompts": "bun scripts/make-prompts.ts"
+    "make:prompts": "bun scripts/make-prompts.ts",
+    "reminders:fire": "bun scripts/reminders-fire.ts",
+    "make:icons": "bun scripts/make-icons.ts",
+    "test:account-flow": "bun tests/account-flow.ts",
+    "app-screens": "bun tests/app-screens.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",

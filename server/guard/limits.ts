@@ -9,6 +9,7 @@ const perDay = {
   notesChunk: 20,
   notesExtract: 8,
   photo: 10,
+  testCall: 5,
   apiPerIp: 600,
 } as const;
 

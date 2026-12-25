@@ -146,6 +146,7 @@ await check("app", ["APP_URL"], async (v) =>
 await check("auth", ["BETTER_AUTH_SECRET"], async () => "set");
 await check("callTicket", ["CALL_TICKET_SECRET"], async () => "set");
 await check("encryption", ["DATA_ENCRYPTION_KEY"], async () => "32-byte key");
+await check("cron", ["CRON_SECRET"], async () => "set");
 
 // --- Print ---
 console.log("\nKhaana Khaya · environment check\n");

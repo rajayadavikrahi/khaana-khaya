@@ -33,6 +33,11 @@ const callerLines = {
     speaker: "aditya_hi_conversational",
     lines: ["हाँ हाँ मम्मी, खा लिया मैंने।", "अरे बस Maggi खाई थी, time नहीं था।", "ठीक है, अभी पानी पीता हूँ।"],
   },
+  mr: {
+    code: "mr-IN",
+    speaker: "nilesh_mr_conversation",
+    lines: ["हो हो आई, जेवण झालं माझं.", "अगं फक्त Maggi खाल्ली, वेळच नव्हता.", "बरं बरं, आत्ता पाणी पितो."],
+  },
   en: {
     code: "en-IN",
     speaker: "dev_en_conversational",
@@ -51,8 +56,8 @@ if (!base || base.startsWith("--")) {
   process.exit(1);
 }
 const langArg = arg("--lang") ?? "hi";
-if (langArg !== "hi" && langArg !== "en") {
-  console.error("--lang must be hi or en");
+if (langArg !== "hi" && langArg !== "en" && langArg !== "mr") {
+  console.error("--lang must be hi, en or mr");
   process.exit(1);
 }
 const set = callerLines[langArg];
