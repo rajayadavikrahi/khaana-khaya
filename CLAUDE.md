@@ -119,6 +119,16 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 - `server/mummy/style.ts`: from the setup recordings she already makes (no extra audio kept), code measures her rhythm (words per second, pauses, loudness swing) and Sarvam 105B picks her own words: things she says TO the child (quoted speech only, max 8 words), her sounds (arre, uff) and what she calls them, plus how fierce she gets. Every phrase must appear word for word in her transcript and pass `hardLimitBroken`, or it's dropped. She sees it all on her confirm screen and can remove any of it. Stored sealed in `mummy.style_sealed`.
 - On calls: `styleForPrompt` replaces the generic tone examples, and her speed becomes the cloned voice's `pace` (0.85 to 1.25, the only prosody knob Sarvam's cloning stream has). Pauses and excitement come through punctuation ("…", "!").
 
+## Moods, ratings, voice notes (26 Dec 2026)
+
+- Mood voices: the model starts every reply with [calm], [scold] or [happy]; `cleanForSpeech` keeps a leading tag, the session strips it (`splitMood`) before captions and speech, and gentle mode forces calm. Cloned voice: her mood clip (`mummy_mood` table, sealed WAV) is swapped in on the same stream with a new config (measured: works, +~150 ms on that line). Stock voice: pitch, loudness and pace per mood. `config/voices.ts` has `moodProsody` and `voiceCapabilities`; flip a flag when Sarvam adds pitch or emotion to cloning.
+- Voice step takes 30-60 s of natural talk; `server/audio/best-window.ts` picks the cleanest ~14 s for cloning.
+- Style also has `dialect` + `dialectWords` (verbatim) and `phraseRate`; "Did that sound like Mummy?" (`POST /api/calls/:id/rating`) nudges pace, temper and phrase rate within bounds (`tuneStyle`). She adds lines any time (`/m/:token/lines/*`).
+- Missed calls: 6 minutes after a ring, a QStash `missedCheck` logs an unanswered call (`end_reason = no_answer`) and pushes "Mummy left you a voice note". `/api/voicenote/:id` writes and speaks it on open (her mood clip, else her voice, else stock), never stores audio, and adds its cost to that call row so it counts toward the allowance.
+- Mummy's page shows weekly counts only when the child turns on `profile.share_summary`.
+- Real phone calls and WhatsApp voice notes need Exotel/Plivo and Meta business accounts with KYC; not built.
+- Landing "The call" (`src/landing/story/`): a Three.js story, Mummy's kitchen and his hostel room joined by a glowing phone line, characters posed with two-bone IK, 18 s timeline with HTML bubbles and the meter projected from 3D. Loads when the section is within 600 px of view; text storyboard without WebGL; on narrow screens the camera follows whoever is talking.
+
 ## Product rules that must hold in code
 
 - Every call opens with a fixed line, added by code, saying she is an AI. It cannot be skipped.

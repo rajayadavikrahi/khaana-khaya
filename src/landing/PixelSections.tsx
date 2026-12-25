@@ -7,7 +7,8 @@ import { Compare, pricesSchema, Toggle, type Prices } from "../app/PlanPage";
 import { BrandMark } from "../components/BrandMark";
 import { api } from "../lib/api";
 import { PixelCanvas } from "./pixel/PixelCanvas";
-import { bandScene, bands, fieldScene, koiScene, nightScene, riceScene, sunsetOrange, sunsetScene, sunsetSteel } from "./pixel/scenes";
+import { CallStory } from "./story/CallStory";
+import { bandScene, bands, fieldScene, koiScene, riceScene, sunsetOrange, sunsetScene, sunsetSteel } from "./pixel/scenes";
 import { ConsentCodeCard, DodgeRuleCard, HardLimitCard } from "./RuleCards";
 
 /**
@@ -193,20 +194,11 @@ const protections: { title: string; detail: string }[] = [
 
 function Voice() {
   const reduce = useReducedMotion() ?? false;
-  const night = useScene(() => nightScene());
   return (
     <section id="voice" aria-labelledby="voice-title" className="bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-3 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:py-24">
-        <PixelCanvas scene={night} label="A pixel-art city at night with a crescent moon, lit windows and a passing train. Tap the sky for a shooting star" className={`${card} min-h-80`}>
-          <div className="absolute inset-x-3 top-3 rounded-2xl bg-ink/85 p-5 text-white">
-            <p className="text-small font-medium text-[#ffb37a]">Her voice, her rules</p>
-            <h2 id="voice-title" className="mt-1 text-h3 font-light leading-tight">
-              A cloned voice of your mother is a serious thing.
-            </h2>
-          </div>
-          <Caption>Tap the sky</Caption>
-        </PixelCanvas>
-        <ul className={`${card} border border-line bg-bg px-5 sm:px-7`}>
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+        <Head id="voice-title" kicker="Her voice, her rules" title={<>A cloned voice of your mother<br />is a serious thing.</>} intro="So these rules are built into the code, not just promised." />
+        <ul className="mt-10 grid gap-3 sm:grid-cols-2">
           {protections.map((p, i) => (
             <motion.li
               key={p.title}
@@ -214,7 +206,7 @@ function Voice() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.6, delay: i * 0.04, ease }}
-              className="border-b border-line py-5 last:border-b-0"
+              className={`${card} border border-line bg-bg p-6`}
             >
               <h3 className="text-lead leading-snug">{p.title}</h3>
               <p className="mt-1 text-fg-muted">{p.detail}</p>
@@ -507,6 +499,7 @@ export function PixelSections({ onCall, signedIn = false }: { onCall: () => void
     <>
       <Rules />
       <How />
+      <CallStory />
       <Voice />
       <Languages />
       <Rice />

@@ -215,7 +215,7 @@ function NewLines({ base, lang, phrases, onChange }: { base: string; lang: Mummy
       )}
       {phrases.length > 0 && (
         <div className="mt-5">
-          <p className="label">{c.yourLines}</p>
+          <p className="text-lg font-medium">{c.yourLines}</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {phrases.map((p) => (
               <li key={p} className="flex items-center gap-2 rounded-full border border-line-strong py-1 pl-3 pr-1 text-lg">

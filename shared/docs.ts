@@ -107,6 +107,24 @@ export const docs: DocSection[] = [
     ],
   },
   {
+    id: "rate-calls",
+    group: "Calls",
+    title: "Did that sound like Mummy?",
+    summary: "One tap after a call makes the next one sound more like her.",
+    blocks: [
+      { t: "p", text: "After a call, tap Yes, just like her or Not quite. If not quite, tap what was off: too fast, too slow, too harsh, too soft, not her words, or more of her words. The next calls change a little each time, within safe limits." },
+    ],
+  },
+  {
+    id: "voice-notes",
+    group: "Calls",
+    title: "Missed calls become voice notes",
+    summary: "Miss her call and she leaves a short note.",
+    blocks: [
+      { t: "p", text: "A few minutes after a call you didn't pick up, you get a notification: Mummy left you a voice note. It's written in her style and spoken in her voice when you open it, and it isn't stored. Tap Call her back to talk." },
+    ],
+  },
+  {
     id: "bahana-meter",
     group: "Calls",
     title: "The Bahana Meter",
@@ -160,6 +178,36 @@ export const docs: DocSection[] = [
     blocks: [
       { t: "list", items: ["Hear: play her saved voice.", "Pause: calls use the stock AI voice until she resumes.", "Delete forever: her voice is deleted from Sarvam. We check that it's gone."] },
       { t: "p", text: "If she can't or won't record, choose Use the stock AI voice. Everything else works the same." },
+    ],
+  },
+  {
+    id: "moods",
+    group: "For Mummy",
+    title: "Her moods: calm, scolding, happy",
+    summary: "Three short clips, so an angry line really sounds angry.",
+    blocks: [
+      { t: "p", text: "After her voice is saved, Mummy can record three short clips, 5 to 15 seconds each: one calm, one scolding, one happy. On calls, every reply has a mood, and the voice switches to her clip for that mood." },
+      { t: "list", items: ["She can listen to each mood, record it again, or remove it from her page.", "Deleting her voice deletes the mood clips too.", "Without mood clips, the voice still changes its speed with the mood."] },
+      { t: "p", text: "For the best voice, she talks naturally for half a minute to a minute when setting up. We pick the cleanest 14 seconds." },
+    ],
+  },
+  {
+    id: "new-lines",
+    group: "For Mummy",
+    title: "New lines, any time",
+    summary: "Festival wishes, new scoldings: she just says them.",
+    blocks: [
+      { t: "steps", items: ["She opens her page and taps Record under Add new lines.", "She says a few lines exactly as she'd say them to you.", "She picks the ones to keep. Her exact words are used on calls, never changed."] },
+      { t: "p", text: "Her home dialect is kept too: if she speaks Hindi with a Bhojpuri, Marwari or Haryanvi flavour, calls keep her words." },
+    ],
+  },
+  {
+    id: "her-week",
+    group: "For Mummy",
+    title: "Her view of your week",
+    summary: "Only if you turn it on.",
+    blocks: [
+      { t: "p", text: "In Settings, turn on Let Mummy see my week. Her page then shows calls answered, meals eaten, glasses of water and dodges for the last 7 days. Never what you said." },
     ],
   },
   {
