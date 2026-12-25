@@ -10,6 +10,7 @@ import { meRoutes } from "./routes/me";
 import { pushRoutes } from "./routes/push";
 import { billingRoutes } from "./routes/billing";
 import { phoneRoutes } from "./routes/phone";
+import { heedeo } from "./guard/trial";
 import { voiceNoteRoutes } from "./routes/voicenote";
 import { remindersRoutes } from "./routes/reminders";
 import { mummyLinkRoutes } from "./routes/mummy-link";
@@ -69,6 +70,12 @@ app.route("/reminders", remindersRoutes);
 app.route("/billing", billingRoutes);
 app.route("/voicenote", voiceNoteRoutes);
 app.route("/phone", phoneRoutes);
+// Heedeo's browser script loads through our own origin, so the site's CSP stays 'self'.
+app.all("/hd/*", async (c) => {
+  const h = heedeo();
+  if (!h) return c.json({ error: "not_configured" }, 404);
+  return h.proxy(c.req.raw);
+});
 app.route("/", jobRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

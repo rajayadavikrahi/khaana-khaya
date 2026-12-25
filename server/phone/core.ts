@@ -282,6 +282,7 @@ export async function startPhoneCall(user: { id: string; email: string }, mode: 
   if ((await creditsLeftToday()) < 5) return { ok: false, status: 503, error: "credit_cap", message: "Mummy has used up today's calls for everyone. She'll call again tomorrow." };
 
   const plan = await planOf(user);
+  if (plan.trial?.over) return { ok: false, status: 402, error: "trial_over", message: "Your free days are over. Get Plus to keep Mummy calling." };
   const room = await allowance(user.id, plan.entitlements, { inrPerMinute: phone.worstCostInrPerMinute, minSeconds: phone.minSeconds });
   if (room.callSeconds === 0) {
     return { ok: false, status: 402, error: "plan_limit", message: "There isn't enough left this month for a phone call. Calls in the app cost less, or see the Plan page." };

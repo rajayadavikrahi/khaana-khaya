@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { TrialBanner } from "./Trial";
 import { Link } from "react-router";
 import { z } from "zod";
 import { Chip } from "../components/Chip";
@@ -151,6 +152,7 @@ export function HomePage() {
         <p>Mummy checks that you eat, drink water and sleep. Here's what's happening.</p>
       </PageTitle>
 
+      <TrialBanner />
       <Setup onProgress={() => void loadHome()} />
 
       {home && home.dodges >= 3 && (

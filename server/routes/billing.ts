@@ -94,6 +94,7 @@ authed.get("/", async (c) => {
     staff: p.staff,
     region: p.region ?? regionFromRequest(c),
     entitlements: p.entitlements,
+    trial: p.trial,
     usage: { spentInr: Math.round(a.spentInr * 100) / 100, capInr: a.capInr, minutesLeft: a.minutesLeft, minutesTotal: guaranteedMinutes(a.capInr), resetsAt: a.resetsAt.toISOString() },
     subscription: s ? { status: s.status, interval: s.interval, region: s.region, cancelAtPeriodEnd: s.cancelAtPeriodEnd, currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null } : null,
   });

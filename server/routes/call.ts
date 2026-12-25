@@ -85,6 +85,9 @@ userCalls.post("/ticket", async (c) => {
     return c.json({ error: "credit_cap", message: "Mummy has used up today's free calls for everyone. She'll call again tomorrow." }, 503);
   }
   const plan = await planOf(u);
+  if (plan.trial?.over) {
+    return c.json({ error: "trial_over", message: plan.trial.blocked ? "This device already had its free days on another account. Get Plus to keep Mummy calling." : "Your 2 free days with Mummy are over. Get Plus on the Plan page to keep her calling." }, 402);
+  }
   const room = await allowance(u.id, plan.entitlements);
   if (room.callSeconds === 0) {
     const when = room.resetsAt.toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });

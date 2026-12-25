@@ -11,6 +11,8 @@ import { dodgesToday } from "../call/finish";
 import { open, openJson, seal } from "../crypto/seal";
 import { db, schema } from "../db/client";
 import { originAllowed } from "../guard/request";
+import { checkTrial, heedeoPath } from "../guard/trial";
+import { optionalEnv } from "../env";
 import { requireAdult, requireUser, type UserVars } from "../guard/session";
 import { logError, spend } from "../ledger";
 import { notesSchema } from "../mummy/notes";
@@ -48,6 +50,24 @@ export function streakFrom(doneDays: Set<string>, today: string): number {
   }
   return n;
 }
+
+/* ---------- One free trial per person ---------- */
+
+accountRoutes.get("/trial", async (c) => {
+  const u = c.get("user");
+  const plan = await planOf(u);
+  const [p] = await db().select({ checked: schema.profile.trialCheckedAt }).from(schema.profile).where(eq(schema.profile.userId, u.id)).limit(1);
+  return c.json({ plan: plan.plan, trial: plan.trial, checked: Boolean(p?.checked), heedeoKey: optionalEnv().heedeoPublishableKey, heedeoPath });
+});
+
+accountRoutes.post("/trial", async (c) => {
+  const u = c.get("user");
+  const body = z.object({ deviceId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/).nullable(), token: z.string().max(4000).nullable() }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  const r = await checkTrial({ user: u, deviceId: body.data.deviceId, token: body.data.token, request: c.req.raw });
+  const plan = await planOf(u);
+  return c.json({ ok: true, blocked: r.blocked, trial: plan.trial });
+});
 
 accountRoutes.get("/home", async (c) => {
   const u = c.get("user");

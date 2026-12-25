@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { freeTrialDays } from "../../config/plans";
 import { z } from "zod";
 import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
@@ -30,9 +31,10 @@ export function Compare({ p, region }: { p: Prices; region: "in" | "intl" }) {
   const f = p.plans.free;
   const plus = p.plans.plus[region];
   const rows: [string, string, string][] = [
-    ["Calls a day", String(f.callsPerDay), String(plus.callsPerDay)],
+    ["How long", `${freeTrialDays} days`, "As long as you like"],
+    ["Calls a day", `${f.callsPerDay}, at your reminder time`, String(plus.callsPerDay)],
     ["Longest call", `${f.maxCallSeconds / 60} min`, `${plus.maxCallSeconds / 60} min`],
-    ["Talk time a month", `at least ${f.minutes} min`, `at least ${plus.minutes} min, usually about ${plus.typicalMinutes}`],
+    ["Talk time a month", "–", `at least ${plus.minutes} min, usually about ${plus.typicalMinutes}`],
     ["Reminders on at once", String(f.remindersOn), `All ${plus.remindersOn}`],
     ["Sunday note for Mummy", "–", "Yes"],
     ["Her own voice, Bahana Meter, dodge rule", "Yes", "Yes"],

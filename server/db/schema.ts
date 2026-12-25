@@ -88,6 +88,11 @@ export const profile = pgTable("profile", {
   callChannel: text("call_channel", { enum: ["app", "phone"] }).notNull().default("app"),
   /** This user's Mummy agent at Bolna. */
   bolnaAgentId: text("bolna_agent_id"),
+  /** Free-trial abuse checks: a hash of this browser's device id, Heedeo's visitor id, and a refusal if any. */
+  deviceHash: text("device_hash"),
+  heedeoVisitorId: text("heedeo_visitor_id"),
+  trialCheckedAt: timestamp("trial_checked_at"),
+  trialBlockedReason: text("trial_blocked_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

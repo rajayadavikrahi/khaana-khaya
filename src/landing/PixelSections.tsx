@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, useSpring } from "motion/react";
+import { freeTrialDays } from "../../config/plans";
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { teleManas } from "../../config/helplines";
 import { languages } from "../../config/languages";
@@ -335,7 +336,7 @@ function Pricing({ signedIn }: { signedIn: boolean }) {
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="text-lead">Free</h3>
                   <p className="mt-1 text-h2 font-light tracking-[-0.03em]">{region === "in" ? "₹0" : "$0"}</p>
-                  <p className="mt-2 text-fg-muted">{p.plans.free.callsPerDay} calls a day, her voice, the Bahana Meter. Enough to see if it works for you.</p>
+                  <p className="mt-2 text-fg-muted">{freeTrialDays} days, {p.plans.free.callsPerDay} call a day at your reminder time, her voice, the Bahana Meter. Enough to see if it works for you.</p>
                   <a href="/app" className="btn btn-line mt-auto self-start">
                     {signedIn ? "Open dashboard" : "Start free"}
                   </a>

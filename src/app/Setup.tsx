@@ -153,7 +153,7 @@ export function Setup({ onProgress }: { onProgress?: () => void }) {
   const pickTimes = (kinds: (typeof presets)[number]["kinds"]) =>
     run("times", async () => {
       const r = await applyPreset(kinds);
-      return r.ok ? "Done. You can change any time on the Reminders page." : r.message;
+      return r.ok ? (r.note ?? "Done. You can change any time on the Reminders page.") : r.message;
     });
 
   const makeLink = () =>

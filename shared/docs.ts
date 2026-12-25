@@ -1,7 +1,7 @@
 import { teleManas } from "../config/helplines";
 import { languages } from "../config/languages";
 import { limits } from "../config/limits";
-import { freeEntitlements, guaranteedMinutes, plusEntitlements, priceFor, typicalMinutes } from "../config/plans";
+import { freeEntitlements, freeTrialDays, guaranteedMinutes, plusEntitlements, priceFor, typicalMinutes } from "../config/plans";
 import { laterMinutes, reminderDefaults } from "../config/reminders";
 
 /**
@@ -259,7 +259,8 @@ export const docs: DocSection[] = [
         ["I can't hear her", "Turn up the media volume, not the ringer. Turn off silent mode."],
         ["She cuts herself off", "On speakerphone her own voice can sound like you talking. Use earphones or hold the phone to your ear."],
         ["Demo says try tomorrow", `Each connection gets ${limits.perIp.demoCallsPerDay} demo calls a day. Sign in for your own calls.`],
-        ["Call me now says limit reached", `The free plan has ${freeEntitlements.callsPerDay} calls a day and a monthly talk-time limit. Plus has more. See Plans and payment.`],
+        ["Call me now says limit reached", `The free plan is ${freeTrialDays} days with ${freeEntitlements.callsPerDay} call a day. After that, calls need Plus. See Plans and payment.`],
+        ["It says this device already had its free days", "Each person gets the free days once. A second account on the same phone or computer goes straight to Plus."],
         ["Mummy's link expired", "On Home or the Mummy page, make a fresh link. Her voice and notes stay if she already recorded."],
       ] },
     ],
@@ -273,7 +274,7 @@ export const docs: DocSection[] = [
       {
         t: "table",
         rows: [
-          ["Free", `${freeEntitlements.callsPerDay} calls a day, up to ${freeEntitlements.maxCallSeconds / 60} minutes each, ${freeEntitlements.remindersOn} reminders on at once, at least ${guaranteedMinutes(freeEntitlements.spendCapInr)} minutes of talk a month`],
+          ["Free", `${freeTrialDays} days from sign-up: ${freeEntitlements.callsPerDay} call a day, up to ${freeEntitlements.maxCallSeconds / 60} minutes, at your ${freeEntitlements.remindersOn} reminder time. Once per person: a second account on the same device gets no free days.`],
           ["Plus in India", `${priceFor("in", "month").label} a month or ${priceFor("in", "year").label} a year. ${plusEntitlements("in").callsPerDay} calls a day, ${plusEntitlements("in").maxCallSeconds / 60} minutes each, all six reminders, the Sunday note, at least ${guaranteedMinutes(plusEntitlements("in").spendCapInr)} minutes a month (usually about ${typicalMinutes(plusEntitlements("in").spendCapInr)})`],
           ["Plus elsewhere", `${priceFor("intl", "month").label} a month or ${priceFor("intl", "year").label} a year. Same features, at least ${guaranteedMinutes(plusEntitlements("intl").spendCapInr)} minutes a month (usually about ${typicalMinutes(plusEntitlements("intl").spendCapInr)})`],
         ],

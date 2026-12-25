@@ -6,6 +6,7 @@ import { db, schema } from "../db/client";
 import { env, groupReady, optionalEnv } from "../env";
 import { logError } from "../ledger";
 import { pushToUser } from "../push";
+import { planOf } from "../billing/plan";
 import { startPhoneCall } from "../phone/core";
 import { redis } from "../redis";
 import { localParts, nextRun, inQuietHours, snoozeUntil } from "./schedule";
@@ -122,7 +123,7 @@ const titles: Record<ReminderRow["kind"], { en: string; hi: string }> = {
   sleep: { en: "Phone neeche. Sone ka time.", hi: "Phone नीचे रखो, सोने का time." },
 };
 
-export type FireOutcome = "phoned" | "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled" | "answered" | "missed" | "missed_note";
+export type FireOutcome = "trial_over" | "phoned" | "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled" | "answered" | "missed" | "missed_note";
 
 /** Handles one delivered occurrence (or a Later). Rings at most once per occurrence. */
 export async function fire(body: FireBody): Promise<FireOutcome> {
@@ -141,6 +142,18 @@ export async function fire(body: FireBody): Promise<FireOutcome> {
   if (inQuietHours(local.hh, local.mm, p.quietStart, p.quietEnd)) return "quiet";
 
   await db().update(schema.reminder).set({ lastFiredAt: new Date() }).where(eq(schema.reminder.id, r.id));
+  // Free plan: 2 days, then Plus. After that, tell them once instead of ringing.
+  const [owner] = await db().select({ id: schema.user.id, email: schema.user.email }).from(schema.user).where(eq(schema.user.id, r.userId)).limit(1);
+  if (owner) {
+    const plan = await planOf(owner);
+    if (plan.trial?.over) {
+      const first = await redis().set(`trial-over-note:${r.userId}`, 1, { nx: true, ex: 7 * 86_400 });
+      if (first === "OK") {
+        await pushToUser(r.userId, { kind: "note", title: "Mummy's free days are over", body: "Get Plus to keep her calling.", url: "/app/plan", tag: "kk-trial-over" }, 12 * 3600).catch(() => 0);
+      }
+      return "trial_over";
+    }
+  }
   // Reminders can ring the real phone. If the phone line can't start, the app rings instead.
   if (p.callChannel === "phone" && groupReady("phone")) {
     const [u] = await db().select({ id: schema.user.id, email: schema.user.email }).from(schema.user).where(eq(schema.user.id, r.userId)).limit(1);

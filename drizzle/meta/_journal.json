@@ -50,6 +50,13 @@
       "when": 1798197275526,
       "tag": "0006_phone_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798201114045,
+      "tag": "0007_free_trial",
+      "breakpoints": true
     }
   ]
 }

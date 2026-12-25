@@ -89,8 +89,11 @@ export type Entitlements = {
   spendCapInr: number;
 };
 
-/** Free is a taste: enough to love it, capped so it can't run away with costs. */
-export const freeEntitlements: Entitlements = { callsPerDay: 2, maxCallSeconds: 120, remindersOn: 3, sundayNote: false, spendCapInr: 20 };
+/** Free is a short taste: 2 days from sign-up, one call a day at one reminder time. Then Plus. */
+export const freeTrialDays = 2;
+export const freeEntitlements: Entitlements = { callsPerDay: 1, maxCallSeconds: 120, remindersOn: 1, sundayNote: false, spendCapInr: 10 };
+/** After the free days, or when the trial was refused (a second account on one device): no calls. */
+export const noEntitlements: Entitlements = { callsPerDay: 0, maxCallSeconds: 0, remindersOn: 1, sundayNote: false, spendCapInr: 0 };
 
 export function plusEntitlements(region: Region): Entitlements {
   return { callsPerDay: 4, maxCallSeconds: 180, remindersOn: 6, sundayNote: true, spendCapInr: spendCapInr(region) };

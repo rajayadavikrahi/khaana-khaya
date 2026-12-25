@@ -1,7 +1,7 @@
 import DodoPayments from "dodopayments";
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { Context } from "hono";
-import { economics, freeEntitlements, guaranteedMinutes, minCallSeconds, plusEntitlements, type Entitlements, type Interval, type Region } from "../../config/plans";
+import { economics, freeEntitlements, guaranteedMinutes, minCallSeconds, plusEntitlements, type Entitlements, type Interval, type Region, freeTrialDays, noEntitlements } from "../../config/plans";
 import { db, schema } from "../db/client";
 import { env, optionalEnv } from "../env";
 
@@ -44,14 +44,25 @@ export async function subscriptionOf(userId: string): Promise<SubscriptionRow | 
   return s ?? null;
 }
 
-export type PlanState = { plan: "free" | "plus"; staff: boolean; region: Region | null; entitlements: Entitlements; subscription: SubscriptionRow | null };
+export type Trial = { endsAt: string; over: boolean; blocked: string | null };
+export type PlanState = { plan: "free" | "plus"; staff: boolean; region: Region | null; entitlements: Entitlements; subscription: SubscriptionRow | null; trial: Trial | null };
+
+/** The free trial: 2 days from sign-up, refused for a second account on the same device. */
+export async function trialOf(userId: string, now = new Date()): Promise<Trial> {
+  const [u] = await db().select({ createdAt: schema.user.createdAt }).from(schema.user).where(eq(schema.user.id, userId)).limit(1);
+  const [p] = await db().select({ blocked: schema.profile.trialBlockedReason }).from(schema.profile).where(eq(schema.profile.userId, userId)).limit(1);
+  const ends = new Date((u?.createdAt ?? now).getTime() + freeTrialDays * 86_400_000);
+  const blocked = p?.blocked ?? null;
+  return { endsAt: ends.toISOString(), over: blocked !== null || now >= ends, blocked };
+}
 
 export async function planOf(user: { id: string; email: string }): Promise<PlanState> {
   const sub = await subscriptionOf(user.id);
   const staff = optionalEnv().adminEmails.includes(user.email.toLowerCase());
-  if (isPaidUp(sub) && sub) return { plan: "plus", staff, region: sub.region, entitlements: plusEntitlements(sub.region), subscription: sub };
-  if (staff) return { plan: "plus", staff, region: null, entitlements: plusEntitlements("intl"), subscription: sub };
-  return { plan: "free", staff, region: null, entitlements: freeEntitlements, subscription: sub };
+  if (isPaidUp(sub) && sub) return { plan: "plus", staff, region: sub.region, entitlements: plusEntitlements(sub.region), subscription: sub, trial: null };
+  if (staff) return { plan: "plus", staff, region: null, entitlements: plusEntitlements("intl"), subscription: sub, trial: null };
+  const trial = await trialOf(user.id);
+  return { plan: "free", staff, region: null, entitlements: trial.over ? noEntitlements : freeEntitlements, subscription: sub, trial };
 }
 
 /** Start of the current month in India, as a Date. */

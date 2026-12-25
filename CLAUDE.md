@@ -110,7 +110,7 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 ## Plans and payments (Dodo Payments, live)
 
 - `config/plans.ts` holds prices (India ₹299 a month or ₹1,499 a year; elsewhere $5.99 or $49, all tax-inclusive) and the worst-case maths: highest VAT (27%) taken out of the price, Dodo's worst fees (6% + 40c), 3% FX, 3% refund and dispute reserve, ₹5 a month hosting, and a 15% minimum margin. What's left is each region's monthly cap on what a subscriber's calls may cost us. `server/__tests__/plans.test.ts` proves every price stays profitable. Change prices only there, then run `bun run setup:dodo` (it updates the products).
-- Limits are enforced in code from the cost ledger: `server/billing/plan.ts` (`planOf`, `allowance`). Call tickets carry `maxSeconds`, so a call can never cost more than what's left this month at ₹3 a minute (measured worst ₹1.71). Free: 2 calls a day, 2 min, 3 reminders, ₹20 a month. Plus: 4 a day, 3 min, 6 reminders, Sunday note. ADMIN_EMAILS get Plus for testing.
+- Limits are enforced in code from the cost ledger: `server/billing/plan.ts` (`planOf`, `allowance`). Call tickets carry `maxSeconds`, so a call can never cost more than what's left this month at ₹3 a minute (measured worst ₹1.71). Free: 2 days from sign-up (`freeTrialDays`), 1 call a day, 1 reminder time, 2 min, then Plus (`trialOf` in `server/billing/plan.ts`; after it `noEntitlements`). Plus: 4 a day, 3 min, 6 reminders, Sunday note. ADMIN_EMAILS get Plus for testing.
 - Checkout and the customer portal are Dodo's hosted pages (`server/routes/billing.ts`). The webhook is signature-checked and always re-reads the subscription from Dodo. Cancelled subscriptions keep Plus until the paid period ends.
 - Never make a test purchase with the live key. Keep payouts above $1,000 to avoid Dodo's $5 payout fee.
 
@@ -128,6 +128,12 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 - Mummy's page shows weekly counts only when the child turns on `profile.share_summary`.
 - Real phone calls and WhatsApp voice notes need Exotel/Plivo and Meta business accounts with KYC; not built.
 - Landing "The call" (`src/landing/story/`): a Three.js story, Mummy's kitchen and his hostel room joined by a glowing phone line, characters posed with two-bone IK, 18 s timeline with HTML bubbles and the meter projected from 3D. Loads when the section is within 600 px of view; text storyboard without WebGL; on narrow screens the camera follows whoever is talking.
+
+## Free trial and abuse (25 Dec 2026)
+
+- One free trial per person: `server/guard/trial.ts`. A random device id kept in localStorage (HMAC-hashed) blocks a second account on the same device; Heedeo (`@heedeo/sdk` 0.2.0-beta.1, `trial_start` evaluation) adds cross-browser device recognition when `HEEDEO_SECRET_KEY` / `HEEDEO_PUBLISHABLE_KEY` are set, and fails open. Heedeo's script loads through our own `/api/hd` proxy so the CSP stays `'self'`. Plus is never affected.
+- Real phone calls: Bolna (`server/phone/`, `config/phone.ts`); `bun run setup:phone <url>` registers our chat and speech endpoints. If Bolna fails on a reminder, the app rings instead; phones get an install-then-turn-on-calls card (`src/app/InstallPrompt.tsx`).
+- Sign-in page: a procedural moving engraving (`src/app/signin/Engraving.tsx`): ranges pre-rendered once per size, then only stars, mist, birds, the train and Mummy's house (window, smoke, her call) move, at ~30 fps.
 
 ## Product rules that must hold in code
 

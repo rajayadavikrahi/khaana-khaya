@@ -46,6 +46,7 @@
     "@fontsource-variable/anek-tamil": "^5.3.1",
     "@fontsource-variable/anek-telugu": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@heedeo/sdk": "0.2.0-beta.1",
     "@hono/bun": "^1.0.3",
     "@neondatabase/serverless": "^1.2.2",
     "@upstash/qstash": "^2.13.0",

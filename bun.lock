@@ -17,6 +17,7 @@
         "@fontsource-variable/anek-tamil": "^5.3.1",
         "@fontsource-variable/anek-telugu": "^5.3.1",
         "@fontsource-variable/geist-mono": "^5.3.1",
+        "@heedeo/sdk": "0.2.0-beta.1",
         "@hono/bun": "^1.0.3",
         "@neondatabase/serverless": "^1.2.2",
         "@upstash/qstash": "^2.13.0",
@@ -152,6 +153,8 @@
     "@fontsource-variable/anek-telugu": ["@fontsource-variable/anek-telugu@5.3.1", "https://registry.npmmirror.com/@fontsource-variable/anek-telugu/-/anek-telugu-5.3.1.tgz", {}, "sha512-1VwrxdTOP5SnfwaYhrOncEX6J+AufjSPr03CBzNB5ndUD6fhxHHaDqTAtuRpIgs0GAM+tHqdq45P9Et97+2V9A=="],
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "https://registry.npmmirror.com/@fontsource-variable/geist-mono/-/geist-mono-5.3.1.tgz", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
+
+    "@heedeo/sdk": ["@heedeo/sdk@0.2.0-beta.1", "https://registry.npmmirror.com/@heedeo/sdk/-/sdk-0.2.0-beta.1.tgz", { "bin": { "heedeo": "dist/bin.js" } }, "sha512-yGpHKTkRsFwAv5+ByQactbxJ1ZvrHZgtuJGzoNZHY6l4GbY+y4xznTQr9h7Pu0gD2LaUR8BNIknnXWz6tWIlbw=="],
 
     "@hono/bun": ["@hono/bun@1.0.3", "https://registry.npmmirror.com/@hono/bun/-/bun-1.0.3.tgz", { "peerDependencies": { "hono": ">=4.13.9 || ^5.0.0-0" } }, "sha512-1wbXG+EUJw7q96U/KOLudYF3Qd8FAvmteh/p7oFofEYcpuOD7Y3B0l6alafU4+58ubtEldIW+gMDNGBIQ+VEQQ=="],
 

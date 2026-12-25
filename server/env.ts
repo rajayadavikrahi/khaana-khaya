@@ -152,6 +152,8 @@ export function optionalEnv(source: Source = process.env) {
   };
   const qstashUrl = blankToUndefined(source.QSTASH_URL);
   const admins = blankToUndefined(source.ADMIN_EMAILS);
+  const heedeoSecret = blankToUndefined(source.HEEDEO_SECRET_KEY);
+  const heedeoPublic = blankToUndefined(source.HEEDEO_PUBLISHABLE_KEY);
   return {
     dailyCreditCap: read("DAILY_CREDIT_CAP", limits.global.dailyCreditCapDefault),
     maxCallsPerUserPerDay: read("MAX_CALLS_PER_USER_PER_DAY", limits.perUser.maxCallsPerDayDefault),
@@ -160,6 +162,9 @@ export function optionalEnv(source: Source = process.env) {
     qstashUrl: typeof qstashUrl === "string" ? qstashUrl : "https://qstash.upstash.io",
     port: read("PORT", 3001),
     /** Comma-separated emails that may open the admin page. */
+    /** Heedeo (free-trial abuse checks). Optional: without it, only our own device check runs. */
+    heedeoSecretKey: typeof heedeoSecret === "string" && heedeoSecret.startsWith("sk_") ? heedeoSecret : null,
+    heedeoPublishableKey: typeof heedeoPublic === "string" && heedeoPublic.startsWith("pk_") ? heedeoPublic : null,
     adminEmails: typeof admins === "string" ? admins.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean) : [],
   };
 }

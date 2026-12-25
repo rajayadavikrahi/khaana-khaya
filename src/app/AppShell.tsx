@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { freeTrialDays } from "../../config/plans";
+import { Engraving } from "./signin/Engraving";
 import { InstallPrompt } from "./InstallPrompt";
 import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router";
 import { z } from "zod";
@@ -147,39 +149,66 @@ function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
 function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const start = () => {
+    setBusy(true);
+    setError(null);
+    void authClient.signIn.social({ provider: "google", callbackURL: "/app" }).then((r) => {
+      if (r.error) {
+        setBusy(false);
+        setError("Google sign-in didn't start. Please try again.");
+      }
+    });
+  };
+  const points: [string, string][] = [
+    ["Her voice", "Mummy records half a minute once. Calls sound like her."],
+    ["Your times", "Breakfast, lunch, dinner, water, medicine, sleep."],
+    ["The Bahana Meter", "Say you ate when you didn't, and she knows."],
+    [`${freeTrialDays} days free`, "One call a day at your time. Then Plus."],
+  ];
   return (
-    <Frame>
-      <p className="label">Sign in</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Set up your Mummy.</h1>
-      <p className="mt-4 max-w-[46ch] text-fg-muted">
-        Sign in with Google to set reminders and send Mummy her private setup link. Khaana Khaya is for adults 18 and over.
-      </p>
-      <button
-        type="button"
-        className="btn btn-primary mt-8 min-h-14 px-6 text-lead"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void authClient.signIn.social({ provider: "google", callbackURL: "/app" }).then((r) => {
-            if (r.error) {
-              setBusy(false);
-              setError("Google sign-in didn't start. Please try again.");
-            }
-          });
-        }}
-      >
-        {busy ? "Opening Google…" : "Continue with Google"}
-      </button>
-      {error && (
-        <p role="alert" className="mt-3">
-          {error}
-        </p>
-      )}
-      <p className="mt-6 max-w-[50ch] text-small text-fg-muted">
-        We only use your name and email to sign you in. Call audio is never stored, and you can delete your account from Settings at any time.
-      </p>
-    </Frame>
+    <div className="relative min-h-svh overflow-hidden bg-[#0E0B09] text-[#F3E9DA]">
+      <Engraving className="absolute inset-x-0 bottom-0 h-[62svh] w-full [mask-image:linear-gradient(to_bottom,transparent,black_18%)] md:inset-0 md:h-full md:[mask-image:none]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_60%_at_15%_25%,rgba(14,11,9,0.85),rgba(14,11,9,0.35)_55%,transparent_80%)]" aria-hidden="true" />
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+        <a href="/" className="flex items-center gap-2.5 text-lg font-medium">
+          <BrandMark size={28} />
+          <span>Khaana Khaya?</span>
+        </a>
+        <a href="/docs" className="px-2 py-2 text-[#F3E9DA]/70 hover:text-[#F3E9DA]">
+          Help
+        </a>
+      </header>
+      <main id="app-main" tabIndex={-1} className="relative z-10 mx-auto max-w-6xl px-4 pb-[58svh] pt-6 outline-none sm:px-6 sm:pt-10 md:pb-[36svh]">
+        <h1 className="max-w-[15ch] text-[clamp(2.4rem,6vw,4.6rem)] font-extralight leading-[0.95] tracking-[-0.045em]">
+          Far from home? <span className="text-[#FF8A2E]">Mummy</span> still calls.
+        </h1>
+        <p className="mt-5 max-w-[46ch] text-lead text-[#F3E9DA]/75">Sign in to set her up: your meal times, her voice, her private link. For adults 18 and over.</p>
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <button type="button" className="btn btn-primary min-h-14 gap-3 px-6 text-lead" disabled={busy} onClick={start}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
+              <path fill="#17120E" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z" />
+              <path fill="#17120E" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z" opacity=".85" />
+              <path fill="#17120E" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1A10 10 0 0 0 2 12c0 1.6.4 3.1 1.1 4.6L6.4 14Z" opacity=".7" />
+              <path fill="#17120E" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9Z" opacity=".55" />
+            </svg>
+            {busy ? "Opening Google…" : "Continue with Google"}
+          </button>
+          <p className="max-w-[34ch] text-small text-[#F3E9DA]/60">We only use your name and email. Call audio is never stored. Delete everything any time.</p>
+        </div>
+        {error && (
+          <p role="alert" className="mt-3 text-[#FFB37A]">
+            {error}
+          </p>
+        )}
+        <ul className="mt-12 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-2">
+          {points.map(([k, v]) => (
+            <li key={k} className="text-[0.9375rem]">
+              <span className="text-[#F3E9DA]">{k}</span> <span className="text-[#F3E9DA]/55">{v}</span>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </div>
   );
 }
 
