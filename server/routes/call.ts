@@ -16,6 +16,7 @@ import { CallSession, loadSnapshot, type CallSnapshot, type OpenedVoice } from "
 import { sessionUser } from "../auth";
 import { retrySoon } from "../reminders/engine";
 import { open, openJson } from "../crypto/seal";
+import { styleForPrompt, styleSchema } from "../mummy/style";
 import { db, schema } from "../db/client";
 import { optionalEnv } from "../env";
 import { claimCallSlot, creditsLeftToday } from "../guard/credits";
@@ -146,6 +147,8 @@ callRoutes.post("/resume", async (c) => {
 type UserContext = {
   nickname: string | null;
   notes: string | null;
+  /** How she talks, ready for the prompt, or null. */
+  style: string | null;
   reminderKind: ReminderKind | null;
   reminderLabel: string | null;
   addressAs: "son" | "daughter" | "neutral";
@@ -162,6 +165,15 @@ async function userContext(userId: string, reminderId: string | null, lang: Lang
     if (parsed.success) {
       nickname = parsed.data.nickname;
       notes = notesForPrompt(parsed.data) || null;
+    }
+  }
+  let style: string | null = null;
+  let pace: number | undefined;
+  if (m?.styleSealed) {
+    const parsed = styleSchema.safeParse(openJson(m.styleSealed));
+    if (parsed.success) {
+      style = styleForPrompt(parsed.data, lang.name);
+      pace = parsed.data.pace;
     }
   }
   const [p] = await db()
@@ -186,14 +198,14 @@ async function userContext(userId: string, reminderId: string | null, lang: Lang
   const openVoice = async (): Promise<OpenedVoice> => {
     if (!source || !isCloneLanguageCode(cloneCode)) return stock();
     try {
-      return { speaker: await openClonedVoiceStream({ source, languageCode: cloneCode }), kind: "cloned" };
+      return { speaker: await openClonedVoiceStream({ source, languageCode: cloneCode, ...(pace ? { pace } : {}) }), kind: "cloned" };
     } catch (err) {
       await logError("cloned_voice", err instanceof Error ? err.message : String(err));
       const fallback = await stock();
       return { ...fallback, notice: "Mummy's own voice didn't load, so this call uses the AI Mummy voice." };
     }
   };
-  return { nickname, notes, reminderKind, reminderLabel, addressAs, timeZone, openVoice };
+  return { nickname, notes, style, reminderKind, reminderLabel, addressAs, timeZone, openVoice };
 }
 
 callRoutes.get(
@@ -257,7 +269,7 @@ callRoutes.get(
             }
             const ctx: UserContext = ticket.sub
               ? await userContext(ticket.sub, ticket.reminderId, language, stock)
-              : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, addressAs: "neutral" as const, timeZone: "Asia/Kolkata", openVoice: stock };
+              : { nickname: null, notes: null, style: null, reminderKind: null, reminderLabel: null, addressAs: "neutral" as const, timeZone: "Asia/Kolkata", openVoice: stock };
             const maxSeconds = ticket.kind === "demo" ? limits.call.demoMaxSeconds : Math.min(limits.call.maxSeconds, ticket.maxSeconds ?? limits.call.maxSeconds);
             const context = await buildCallContext({ userId: ticket.sub, timeZone: ctx.timeZone, minutes: Math.max(1, Math.round(maxSeconds / 60)) }).catch(() => null);
             if (ctx.reminderKind) await db().update(schema.call).set({ reminderKind: ctx.reminderKind }).where(eq(schema.call.id, ticket.callId));
@@ -269,6 +281,7 @@ callRoutes.get(
               language,
               nickname: ctx.nickname,
               notes: ctx.notes,
+              style: ctx.style,
               reminderKind: ctx.reminderKind,
               reminderLabel: ctx.reminderLabel,
               addressAs: ctx.addressAs,

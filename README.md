@@ -90,7 +90,7 @@ Testing the live site step by step, with two phones: [docs/production-testing.md
 
 ### Plans
 
-Free to start; **Plus** is ₹199 a month or ₹1,499 a year in India, $5.99 or $49 elsewhere, through Dodo Payments (UPI and cards in India). Every price is profitable in the worst case: each plan caps what a subscriber's calls may cost us, worked out from the price after the highest tax, the worst payment fees, currency loss and a refund reserve, and a unit test proves it. See `config/plans.ts`.
+Free to start; **Plus** is ₹299 a month or ₹1,499 a year in India, $5.99 or $49 elsewhere, through Dodo Payments (UPI and cards in India). Every price is profitable in the worst case: each plan caps what a subscriber's calls may cost us, worked out from the price after the highest tax, the worst payment fees, currency loss and a refund reserve, and a unit test proves it. See `config/plans.ts`.
 
 ### Tests
 

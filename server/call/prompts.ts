@@ -79,6 +79,8 @@ export function mummySystemPrompt(opts: {
   nickname: string | null;
   demo: boolean;
   notes?: string | null;
+  /** How she talks, learned from her own voice. Replaces the generic tone examples. */
+  style?: string | null;
   reminderKind?: ReminderKind | null;
   reminderLabel?: string | null;
   addressAs?: AddressAs;
@@ -105,6 +107,7 @@ export function mummySystemPrompt(opts: {
     reason,
     facts.length ? `What you know right now:\n${facts.join("\n")}` : "",
     opts.notes ? `What you know about them (your own notes):\n${opts.notes}` : "",
+    opts.style ?? "",
     [
       "How you talk:",
       "- Like a real Indian mother on the phone: warm, a bit dramatic, teasing, practical. Love shows as worry and bossiness, never as cruelty or shame.",
@@ -115,7 +118,7 @@ export function mummySystemPrompt(opts: {
       "- When things are settled, end warmly with one practical instruction.",
       `- ${scriptRule(language)}`,
       `- ${addressRule(opts.addressAs)}`,
-      voice[language.id] ? `The tone, for reference (don't copy these lines):\n${voice[language.id]}` : "",
+      !opts.style && voice[language.id] ? `The tone, for reference (don't copy these lines):\n${voice[language.id]}` : "",
     ]
       .filter(Boolean)
       .join("\n"),

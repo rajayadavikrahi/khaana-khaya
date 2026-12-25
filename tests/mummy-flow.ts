@@ -71,14 +71,18 @@ try {
   const preview = await post(`${token}/preview`, {});
   check(preview.status === 200 && ((preview.json as { bytes?: number }).bytes ?? 0) > 10_000, "preview audio", preview.json);
 
-  const talk = await say("उसको हम चिंटू बुलाते हैं। वो पानी बिल्कुल नहीं पीता, और नाश्ता छोड़ देता है। राजमा चावल बहुत पसंद है, करेला नहीं खाता। दोपहर डेढ़ बजे याद दिलाना।");
+  const talk = await say("उसको हम चिंटू बुलाते हैं। वो पानी बिल्कुल नहीं पीता, और नाश्ता छोड़ देता है। राजमा चावल बहुत पसंद है, करेला नहीं खाता। दोपहर डेढ़ बजे याद दिलाना। मैं उससे बोलती हूँ, अरे पागल, पानी पी ले!");
   const chunk = await post(`${token}/notes/chunk`, { pcm: talk });
-  const text = (chunk.json as { text?: string }).text ?? "";
+  const cj = chunk.json as { text?: string; prosody?: { voicedSeconds: number; words: number } };
+  const text = cj.text ?? "";
   check(chunk.status === 200 && text.length > 10, "notes transcribed", text);
-  const ex = await post(`${token}/notes/extract`, { transcript: text });
-  check(ex.status === 200, "notes extracted", ex.json);
-  const conf = await post(`${token}/notes/confirm`, { notes: (ex.json as { notes: unknown }).notes });
-  check(conf.status === 200, "notes confirmed");
+  check(Boolean(cj.prosody && cj.prosody.voicedSeconds > 2 && cj.prosody.words > 5), "her rhythm measured from the audio", cj.prosody);
+  const ex = await post(`${token}/notes/extract`, { transcript: text, prosody: cj.prosody ? [cj.prosody] : [] });
+  const exj = ex.json as { notes: unknown; style?: { phrases: string[]; pace: number } | null };
+  check(ex.status === 200, "notes extracted", exj.notes);
+  check(Boolean(exj.style && exj.style.pace >= 0.85 && exj.style.pace <= 1.25), "her style learned", exj.style);
+  const conf = await post(`${token}/notes/confirm`, { notes: exj.notes, style: exj.style ?? null });
+  check(conf.status === 200, "notes and style confirmed");
 
   const dodge = await post(`${token}/dodge-alert`, { agree: true, subscription: null });
   check(dodge.status === 200, "dodge alert agreed");

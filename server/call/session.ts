@@ -74,6 +74,8 @@ export type CallSessionOptions = {
   language: LanguageConfig;
   nickname: string | null;
   notes: string | null;
+  /** How she talks (rhythm and her own phrases), ready for the prompt. */
+  style?: string | null;
   reminderKind: ReminderKind | null;
   reminderLabel: string | null;
   addressAs?: "son" | "daughter" | "neutral";
@@ -200,6 +202,7 @@ export class CallSession {
         nickname: opts.nickname,
         demo: opts.mode === "demo",
         notes: opts.notes,
+        style: opts.style ?? null,
         reminderKind: opts.reminderKind,
         reminderLabel: opts.reminderLabel,
         ...(opts.addressAs ? { addressAs: opts.addressAs } : {}),

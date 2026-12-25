@@ -17,6 +17,20 @@ const notesSchema = z.object({
   neverSay: z.array(z.string()),
 });
 type Notes = z.infer<typeof notesSchema>;
+const prosodySchema = z.object({ seconds: z.number(), voicedSeconds: z.number(), pauses: z.number(), pauseSeconds: z.number(), loudnessSpread: z.number(), words: z.number() });
+type Prosody = z.infer<typeof prosodySchema>;
+const styleSchema = z.object({
+  phrases: z.array(z.string()),
+  interjections: z.array(z.string()),
+  endearments: z.array(z.string()),
+  temper: z.enum(["soft", "firm", "fiery"]),
+  pace: z.number(),
+  pausesPerMinute: z.number(),
+  sentenceWords: z.number(),
+  englishShare: z.number(),
+  expressive: z.boolean(),
+});
+type Style = z.infer<typeof styleSchema>;
 
 const stateSchema = z.object({
   childName: z.string(),
@@ -135,6 +149,8 @@ export function MummySetup() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [notes, setNotes] = useState<Notes | null>(null);
+  const [style, setStyle] = useState<Style | null>(null);
+  const prosody = useRef<Prosody[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const transcripts = useRef<string[]>([]);
   const pendingChunks = useRef<Promise<void>[]>([]);
@@ -261,8 +277,9 @@ export function MummySetup() {
 
   const onNotesChunk = (pcm: Uint8Array) => {
     if (pcm.byteLength < 16_000) return;
-    const p = api(`${base}/notes/chunk`, z.object({ text: z.string() }), { body: { pcm: bytesToBase64(pcm) }, timeoutMs: 40_000 }).then((r) => {
+    const p = api(`${base}/notes/chunk`, z.object({ text: z.string(), prosody: prosodySchema.optional() }), { body: { pcm: bytesToBase64(pcm) }, timeoutMs: 40_000 }).then((r) => {
       if (r.ok && r.data.text) transcripts.current.push(r.data.text);
+      if (r.ok && r.data.prosody) prosody.current.push(r.data.prosody);
     });
     pendingChunks.current.push(p);
   };
@@ -283,10 +300,15 @@ export function MummySetup() {
       setStep("notes");
       return;
     }
-    const r = await api(`${base}/notes/extract`, z.object({ notes: notesSchema }), { body: { transcript }, timeoutMs: 45_000 });
+    const stats = prosody.current.slice(0, 12);
+    prosody.current = [];
+    const r = await api(`${base}/notes/extract`, z.object({ notes: notesSchema, style: styleSchema.nullable().optional() }), { body: { transcript, prosody: stats }, timeoutMs: 45_000 });
     setBusy(false);
     setMsg(null);
-    if (r.ok) setNotes(r.data.notes);
+    if (r.ok) {
+      setNotes(r.data.notes);
+      setStyle(r.data.style ?? null);
+    }
     else {
       setMsg(r.message);
       setStep("notes");
@@ -296,7 +318,7 @@ export function MummySetup() {
   const confirmNotes = async () => {
     if (!notes) return;
     setBusy(true);
-    const r = await api(`${base}/notes/confirm`, ok, { body: { notes } });
+    const r = await api(`${base}/notes/confirm`, ok, { body: { notes, ...(style ? { style } : {}) } });
     setBusy(false);
     if (r.ok) {
       await load();
@@ -473,6 +495,52 @@ export function MummySetup() {
                 );
               })}
             </dl>
+          )}
+          {style && (
+            <section aria-labelledby="style-title" className="mt-8">
+              <h2 id="style-title" className="text-xl">
+                {c.styleTitle}
+              </h2>
+              <p className="mt-1 text-fg-muted">{c.styleHelp}</p>
+              <p className="mt-3 text-lg">
+                {[
+                  style.pace >= 1.1 ? c.styleRhythm.fast : style.pace <= 0.9 ? c.styleRhythm.slow : c.styleRhythm.steady,
+                  style.pausesPerMinute >= 12 ? c.styleRhythm.pausesMany : style.pausesPerMinute <= 5 ? c.styleRhythm.pausesFew : null,
+                  style.expressive ? c.styleRhythm.expressive : c.styleRhythm.calm,
+                  c.styleRhythm[style.temper],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {(
+                [
+                  ["phrases", c.stylePhrases],
+                  ["interjections", c.styleSounds],
+                  ["endearments", c.styleCalls],
+                ] as const
+              ).map(([k, title]) =>
+                style[k].length ? (
+                  <div key={k} className="mt-4">
+                    <p className="label">{title}</p>
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {style[k].map((x) => (
+                        <li key={x} className="flex items-center gap-2 rounded-full border border-line-strong py-1 pl-3 pr-1 text-lg">
+                          {x}
+                          <button
+                            type="button"
+                            aria-label={`${c.styleRemove}: ${x}`}
+                            onClick={() => setStyle({ ...style, [k]: style[k].filter((y) => y !== x) })}
+                            className="grid size-9 place-items-center rounded-full hover:bg-surface"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null,
+              )}
+            </section>
           )}
           <div className="mt-6 grid gap-4">
             <Big onClick={() => void confirmNotes()} disabled={busy || !notes}>

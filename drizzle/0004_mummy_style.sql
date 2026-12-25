@@ -1,0 +1,1 @@
+ALTER TABLE "mummy" ADD COLUMN "style_sealed" text;

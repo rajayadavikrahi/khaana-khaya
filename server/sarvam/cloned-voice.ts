@@ -66,6 +66,8 @@ export async function openClonedVoiceStream(opts: {
   source: VoiceSource;
   languageCode: CloneLanguageCode;
   speakTimeoutMs?: number;
+  /** Her speaking speed, learned from her recordings (0.85 to 1.25). */
+  pace?: number;
 }): Promise<Speaker> {
   if (fault("cloned_voice") || fault("all_voices")) throw new Error("fault: cloned voice down");
   const t0 = performance.now();
@@ -84,6 +86,7 @@ export async function openClonedVoiceStream(opts: {
       ...(opts.source.kind === "saved" ? { voice_id: opts.source.voiceId } : { ref_audio: opts.source.base64 }),
       output_audio_codec: cfg.encoding,
       speech_sample_rate: cfg.outputSampleRate,
+      ...(opts.pace ? { pace: Math.min(1.25, Math.max(0.85, opts.pace)) } : {}),
     },
   });
   return makeSpeaker({

@@ -109,10 +109,15 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 
 ## Plans and payments (Dodo Payments, live)
 
-- `config/plans.ts` holds prices (India ₹199 a month or ₹1,499 a year; elsewhere $5.99 or $49, all tax-inclusive) and the worst-case maths: highest VAT (27%) taken out of the price, Dodo's worst fees (6% + 40c), 3% FX, 3% refund and dispute reserve, ₹5 a month hosting, and a 15% minimum margin. What's left is each region's monthly cap on what a subscriber's calls may cost us. `server/__tests__/plans.test.ts` proves every price stays profitable. Change prices only there, then run `bun run setup:dodo` (it updates the products).
+- `config/plans.ts` holds prices (India ₹299 a month or ₹1,499 a year; elsewhere $5.99 or $49, all tax-inclusive) and the worst-case maths: highest VAT (27%) taken out of the price, Dodo's worst fees (6% + 40c), 3% FX, 3% refund and dispute reserve, ₹5 a month hosting, and a 15% minimum margin. What's left is each region's monthly cap on what a subscriber's calls may cost us. `server/__tests__/plans.test.ts` proves every price stays profitable. Change prices only there, then run `bun run setup:dodo` (it updates the products).
 - Limits are enforced in code from the cost ledger: `server/billing/plan.ts` (`planOf`, `allowance`). Call tickets carry `maxSeconds`, so a call can never cost more than what's left this month at ₹3 a minute (measured worst ₹1.71). Free: 2 calls a day, 2 min, 3 reminders, ₹20 a month. Plus: 4 a day, 3 min, 6 reminders, Sunday note. ADMIN_EMAILS get Plus for testing.
 - Checkout and the customer portal are Dodo's hosted pages (`server/routes/billing.ts`). The webhook is signature-checked and always re-reads the subscription from Dodo. Cancelled subscriptions keep Plus until the paid period ends.
 - Never make a test purchase with the live key. Keep payouts above $1,000 to avoid Dodo's $5 payout fee.
+
+## Mummy's style (learned from her own voice)
+
+- `server/mummy/style.ts`: from the setup recordings she already makes (no extra audio kept), code measures her rhythm (words per second, pauses, loudness swing) and Sarvam 105B picks her own words: things she says TO the child (quoted speech only, max 8 words), her sounds (arre, uff) and what she calls them, plus how fierce she gets. Every phrase must appear word for word in her transcript and pass `hardLimitBroken`, or it's dropped. She sees it all on her confirm screen and can remove any of it. Stored sealed in `mummy.style_sealed`.
+- On calls: `styleForPrompt` replaces the generic tone examples, and her speed becomes the cloned voice's `pace` (0.85 to 1.25, the only prosody knob Sarvam's cloning stream has). Pauses and excitement come through punctuation ("…", "!").
 
 ## Product rules that must hold in code
 

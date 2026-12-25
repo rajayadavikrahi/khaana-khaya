@@ -14,6 +14,7 @@ import { spend } from "../ledger";
 import { checkConsent, clearConsentPcm, consentSentence, newChallenge, takeConsentPcm } from "../mummy/consent";
 import { findMummyByToken, type MummyRow } from "../mummy/link";
 import { extractNotes, notesSchema } from "../mummy/notes";
+import { cleanStyle, countWords, extractStyle, measureProsody, prosodySchema, styleSchema } from "../mummy/style";
 import { buildSample, cloneMummyVoice, deleteMummyVoice, previewVoice } from "../mummy/voice";
 import { transcribePcm } from "../sarvam/stt";
 
@@ -137,27 +138,32 @@ mummyLinkRoutes.post("/:token/notes/chunk", audioLimit, async (c) => {
   const lang = findLanguage(m.language);
   const r = await transcribePcm(pcm, lang?.sttCode ?? "hi-IN");
   await spend("notes", (r.seconds / 60) * pricingInr.speechToTextPerMinute, { sttSeconds: Math.round(r.seconds) }, m.userId);
-  return c.json({ text: r.text });
+  // Her rhythm, measured from this piece of audio. The audio itself is not kept.
+  return c.json({ text: r.text, prosody: { ...measureProsody(pcm), words: countWords(r.text) } });
 });
 
 mummyLinkRoutes.post("/:token/notes/extract", async (c) => {
-  const body = z.object({ transcript: z.string().trim().min(3).max(6000) }).safeParse(await c.req.json().catch(() => null));
+  const body = z
+    .object({ transcript: z.string().trim().min(3).max(6000), prosody: z.array(prosodySchema).max(12).optional() })
+    .safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: "invalid", message: "We didn't catch anything. Please speak again." }, 400);
   const m = c.get("mummy");
   if (!(await allow("notesExtract", m.id))) return c.json({ error: "rate_limited", message: "Too many tries today." }, 429);
-  const r = await extractNotes(body.data.transcript, m.language);
-  await spend("notes", r.costInr, r.usage, m.userId);
-  return c.json({ notes: r.notes });
+  const [r, s] = await Promise.all([extractNotes(body.data.transcript, m.language), extractStyle(body.data.transcript, body.data.prosody ?? []).catch(() => null)]);
+  await spend("notes", r.costInr + (s?.costInr ?? 0), { ...r.usage, styleTokens: (s?.usage.llmInputTokens ?? 0) + (s?.usage.llmOutputTokens ?? 0) }, m.userId);
+  return c.json({ notes: r.notes, style: s?.style ?? null });
 });
 
 mummyLinkRoutes.post("/:token/notes/confirm", async (c) => {
-  const body = z.object({ notes: notesSchema }).safeParse(await c.req.json().catch(() => null));
+  const body = z.object({ notes: notesSchema, style: styleSchema.nullable().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: "invalid", message: "Some notes are too long." }, 400);
   const m = c.get("mummy");
+  const style = body.data.style ? cleanStyle(body.data.style) : null;
   await db()
     .update(schema.mummy)
     .set({
       notesSealed: sealJson(body.data.notes),
+      ...(body.data.style !== undefined ? { styleSealed: style ? sealJson(style) : null } : {}),
       notesConfirmedAt: new Date(),
       status: m.voiceKind === "none" ? m.status : "active",
       voiceKind: m.voiceKind === "none" ? "stock" : m.voiceKind,

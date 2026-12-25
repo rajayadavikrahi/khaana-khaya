@@ -103,6 +103,8 @@ export const mummy = pgTable(
     consentScore: numeric("consent_score"),
     consentAt: timestamp("consent_at"),
     notesSealed: text("notes_sealed"),
+    /** How she talks (rhythm and her own phrases), confirmed by her. AES-256-GCM. */
+    styleSealed: text("style_sealed"),
     notesConfirmedAt: timestamp("notes_confirmed_at"),
     dodgeAlertAgreed: boolean("dodge_alert_agreed").notNull().default(false),
     pushSubscriptionSealed: text("push_subscription_sealed"),

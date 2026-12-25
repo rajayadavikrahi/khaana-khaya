@@ -47,7 +47,7 @@ export const economics = {
 export type Price = { region: Region; interval: Interval; currency: "INR" | "USD"; /** Lowest unit: paise or cents. */ amount: number; label: string };
 
 export const prices: readonly Price[] = [
-  { region: "in", interval: "month", currency: "INR", amount: 199_00, label: "₹199" },
+  { region: "in", interval: "month", currency: "INR", amount: 299_00, label: "₹299" },
   { region: "in", interval: "year", currency: "INR", amount: 1_499_00, label: "₹1,499" },
   { region: "intl", interval: "month", currency: "USD", amount: 5_99, label: "$5.99" },
   { region: "intl", interval: "year", currency: "USD", amount: 49_00, label: "$49" },

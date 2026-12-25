@@ -40,6 +40,13 @@ type Copy = {
   notesConfirm: string;
   notesRedo: string;
   notesFields: Record<"nickname" | "foodsLoved" | "foodsAvoided" | "habits" | "reminderTimes" | "scoldings" | "neverSay", string>;
+  styleTitle: string;
+  styleHelp: string;
+  stylePhrases: string;
+  styleSounds: string;
+  styleCalls: string;
+  styleRemove: string;
+  styleRhythm: { fast: string; slow: string; steady: string; pausesMany: string; pausesFew: string; expressive: string; calm: string; soft: string; firm: string; fiery: string };
   dodgeTitle: string;
   dodgeHelp: string;
   dodgeYes: string;
@@ -91,12 +98,19 @@ export const mummyCopy: Record<MummyLang, Copy> = {
     previewYes: "हाँ, यह मेरी जैसी है",
     previewNo: "फिर से record करें",
     notesTitle: "अब {child} के बारे में बताइए",
-    notesHelp: "बस बात कीजिए, दो मिनट तक: उन्हें क्या कहकर बुलाती हैं, क्या खाते हैं, क्या भूल जाते हैं, कब याद दिलाना है, और क्या कभी नहीं कहना।",
+    notesHelp: "बस बात कीजिए, दो मिनट तक: उन्हें क्या कहकर बुलाती हैं, क्या खाते हैं, क्या भूल जाते हैं, कब याद दिलाना है, और क्या कभी नहीं कहना। फिर दो-तीन बातें ठीक वैसे बोलिए जैसे आप फ़ोन पर उनसे कहती हैं, डाँट भी, प्यार भी।",
     notesListening: "सुन रहे हैं…",
     notesReading: "आपकी बातें लिख रहे हैं…",
     notesConfirmTitle: "क्या यह सही है?",
     notesConfirm: "हाँ, सही है",
     notesRedo: "फिर से बोलें",
+    styleTitle: "आप ऐसे बात करती हैं",
+    styleHelp: "कॉल पर आवाज़ इसी तरह बोलेगी। जो आप जैसा न लगे, उसे हटा दें।",
+    stylePhrases: "आपकी बातें",
+    styleSounds: "आपके शब्द",
+    styleCalls: "आप बुलाती हैं",
+    styleRemove: "हटाएँ",
+    styleRhythm: { fast: "जल्दी-जल्दी बोलती हैं", slow: "आराम से बोलती हैं", steady: "सामान्य रफ़्तार से बोलती हैं", pausesMany: "बीच-बीच में रुकती हैं", pausesFew: "एक साँस में बोलती हैं", expressive: "आवाज़ ऊपर-नीचे होती है", calm: "शांत आवाज़ में", soft: "प्यार से समझाती हैं", firm: "साफ़-साफ़ डाँटती हैं", fiery: "गुस्सा भी करती हैं" },
     notesFields: {
       nickname: "प्यार का नाम",
       foodsLoved: "पसंद का खाना",
@@ -155,12 +169,19 @@ export const mummyCopy: Record<MummyLang, Copy> = {
     previewYes: "Yes, it sounds like me",
     previewNo: "Record again",
     notesTitle: "Now tell us about {child}",
-    notesHelp: "Just talk, for up to two minutes: what you call them, what they eat, what they forget, when to remind them, and anything never to say.",
+    notesHelp: "Just talk, for up to two minutes: what you call them, what they eat, what they forget, when to remind them, and anything never to say. Then say two or three things exactly the way you'd say them to them on the phone, the scolding and the love.",
     notesListening: "Listening…",
     notesReading: "Writing down what you said…",
     notesConfirmTitle: "Is this right?",
     notesConfirm: "Yes, that's right",
     notesRedo: "Say it again",
+    styleTitle: "How you talk",
+    styleHelp: "Calls will sound like this. Remove anything that isn't you.",
+    stylePhrases: "Things you say",
+    styleSounds: "Your sounds",
+    styleCalls: "You call them",
+    styleRemove: "Remove",
+    styleRhythm: { fast: "you talk fast", slow: "you talk slowly", steady: "you talk at an easy pace", pausesMany: "you pause often", pausesFew: "you say it in one breath", expressive: "your voice rises and falls", calm: "your voice stays calm", soft: "you coax", firm: "you scold plainly", fiery: "you get properly angry" },
     notesFields: {
       nickname: "Pet name",
       foodsLoved: "Favourite food",
@@ -202,14 +223,14 @@ export const spokenPrompts: Record<MummyLang, Record<string, string>> = {
     welcome: "नमस्ते। आपके बच्चे चाहते हैं कि खाने और पानी की याद दिलाने वाले calls आपकी आवाज़ में आएँ। फ़ैसला आपका है।",
     consent: "Screen पर लिखी लाइन, code के साथ, ज़ोर से पढ़िए। पहले बटन दबाइए, फिर पढ़िए, फिर रोकिए।",
     lines: "अब ऐसे बोलिए जैसे अपने बच्चे से बात कर रही हों। दस seconds काफ़ी है।",
-    notes: "अब अपने बच्चे के बारे में बताइए। क्या खाते हैं, क्या भूल जाते हैं, और कब याद दिलाना है।",
+    notes: "अब अपने बच्चे के बारे में बताइए। क्या खाते हैं, क्या भूल जाते हैं, और कब याद दिलाना है। फिर दो-तीन बातें वैसे ही बोलिए, जैसे फ़ोन पर उनसे कहती हैं।",
     dodge: "अगर वो एक दिन में तीन बार टालें, तो क्या हम आपको बताएँ? आपको बस एक लाइन मिलेगी।",
   },
   en: {
     welcome: "Hello. Your child would like reminder calls for food and water in your voice. It's your choice.",
     consent: "Read the line on the screen out loud, with the code. Tap the button first, then read, then stop.",
     lines: "Now talk as if you're speaking to your child. Ten seconds is enough.",
-    notes: "Now tell us about your child. What they eat, what they forget, and when to remind them.",
+    notes: "Now tell us about your child. What they eat, what they forget, and when to remind them. Then say two or three things just the way you'd say them on the phone.",
     dodge: "If they dodge three times in a day, should we tell you? You'd only get one line.",
   },
 };
