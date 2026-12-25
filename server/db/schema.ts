@@ -81,6 +81,13 @@ export const profile = pgTable("profile", {
   shareSummary: boolean("share_summary").notNull().default(false),
   userPhoneSealed: text("user_phone_sealed"),
   mummyPhoneSealed: text("mummy_phone_sealed"),
+  /** SHA-256 of the number that answered a verification call. Verified only while it matches the saved number. */
+  phoneVerifiedHash: text("phone_verified_hash"),
+  phoneVerifiedAt: timestamp("phone_verified_at"),
+  /** Where reminders ring: the app (push) or the real phone. */
+  callChannel: text("call_channel", { enum: ["app", "phone"] }).notNull().default("app"),
+  /** This user's Mummy agent at Bolna. */
+  bolnaAgentId: text("bolna_agent_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -180,6 +187,10 @@ export const call = pgTable(
     rating: integer("rating"),
     /** Comma-separated: too_fast, too_slow, too_harsh, too_soft, not_her_words. */
     ratingTags: text("rating_tags"),
+    /** "app" for calls in the browser, "phone" for real phone calls through Bolna. */
+    channel: text("channel", { enum: ["app", "phone"] }).notNull().default("app"),
+    /** Bolna's execution id for a phone call. */
+    providerCallId: text("provider_call_id"),
   },
   (t) => [index("call_user_started_idx").on(t.userId, t.startedAt), index("call_transcript_delete_idx").on(t.transcriptDeleteAfter)],
 );

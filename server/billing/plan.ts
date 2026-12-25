@@ -79,10 +79,10 @@ export type Allowance = { spentInr: number; capInr: number; minutesLeft: number;
  * How long the next call may last: the plan's call length, but never more than
  * the money left this month buys at the worst cost per minute.
  */
-export async function allowance(userId: string, ent: Entitlements): Promise<Allowance> {
+export async function allowance(userId: string, ent: Entitlements, rate: { inrPerMinute: number; minSeconds: number } = { inrPerMinute: economics.worstCostInrPerMinute, minSeconds: minCallSeconds }): Promise<Allowance> {
   const spentInr = await spentThisMonth(userId);
   const left = Math.max(0, ent.spendCapInr - spentInr);
-  const affordable = Math.floor((left / economics.worstCostInrPerMinute) * 60);
+  const affordable = Math.floor((left / rate.inrPerMinute) * 60);
   const callSeconds = Math.min(ent.maxCallSeconds, affordable);
-  return { spentInr, capInr: ent.spendCapInr, minutesLeft: guaranteedMinutes(left), callSeconds: callSeconds >= minCallSeconds ? callSeconds : 0, resetsAt: nextMonthStart() };
+  return { spentInr, capInr: ent.spendCapInr, minutesLeft: guaranteedMinutes(left), callSeconds: callSeconds >= rate.minSeconds ? callSeconds : 0, resetsAt: nextMonthStart() };
 }

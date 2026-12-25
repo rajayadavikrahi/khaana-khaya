@@ -19,6 +19,7 @@ const listSchema = z.object({
       costInr: z.number(),
       medianLatencyMs: z.number().nullable(),
       hasTranscript: z.boolean(),
+      channel: z.string().optional(),
     }),
   ),
 });
@@ -81,7 +82,7 @@ export function HistoryPage() {
                 <div>
                   <p>
                     {new Date(c.startedAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                    <span className="text-fg-muted"> · {c.reminderKind ?? (c.mode === "now" ? "You called" : c.mode)}</span>
+                    <span className="text-fg-muted"> · {c.reminderKind ?? (c.mode === "now" ? "You called" : c.mode)}{c.channel === "phone" ? " · phone" : ""}</span>
                   </p>
                   <p className="text-small text-fg-muted">
                     {c.durationSeconds ? `${Math.round(c.durationSeconds)} s` : "–"} · ₹{c.costInr.toFixed(2)}

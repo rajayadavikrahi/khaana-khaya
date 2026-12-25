@@ -30,6 +30,7 @@ if (isBlank("BETTER_AUTH_SECRET")) updates.BETTER_AUTH_SECRET = randomBytes(32).
 if (isBlank("CALL_TICKET_SECRET")) updates.CALL_TICKET_SECRET = randomBytes(32).toString("base64");
 if (isBlank("DATA_ENCRYPTION_KEY")) updates.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
 if (isBlank("CRON_SECRET")) updates.CRON_SECRET = randomBytes(32).toString("base64url");
+if (isBlank("PHONE_BRIDGE_SECRET")) updates.PHONE_BRIDGE_SECRET = randomBytes(32).toString("base64url");
 
 const vapidPublicBlank = isBlank("VAPID_PUBLIC_KEY");
 const vapidPrivateBlank = isBlank("VAPID_PRIVATE_KEY");
@@ -47,7 +48,7 @@ if (vapidPublicBlank && vapidPrivateBlank) {
 const result = fillBlanks(text, updates);
 if (result.written.length > 0) await Bun.write(envPath, result.text);
 
-const all = ["BETTER_AUTH_SECRET", "CALL_TICKET_SECRET", "DATA_ENCRYPTION_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "CRON_SECRET"];
+const all = ["BETTER_AUTH_SECRET", "CALL_TICKET_SECRET", "DATA_ENCRYPTION_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "CRON_SECRET", "PHONE_BRIDGE_SECRET"];
 for (const key of all) {
   if (result.written.includes(key)) console.log(`✅ ${key}  generated`);
   else console.log(`•  ${key}  already set, left as is`);

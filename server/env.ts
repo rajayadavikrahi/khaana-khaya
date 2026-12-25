@@ -61,6 +61,8 @@ const varSchemas = {
   DODO_PRODUCT_IN_MONTH: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
   DODO_PRODUCT_IN_YEAR: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
   DODO_PRODUCT_INTL_MONTH: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
+  BOLNA_API_KEY: required(nonEmpty),
+  PHONE_BRIDGE_SECRET: required(z.string({ error: "is not set" }).min(32, { error: "is too short. Run: bun run setup:keys" })),
   DODO_PRODUCT_INTL_YEAR: required(z.string({ error: "is not set. Run: bun run setup:dodo" }).startsWith("pdt_", { error: "must be a Dodo product ID. Run: bun run setup:dodo" })),
 } as const;
 
@@ -79,6 +81,9 @@ export const envGroups = {
   callTicket: ["CALL_TICKET_SECRET"],
   encryption: ["DATA_ENCRYPTION_KEY"],
   cron: ["CRON_SECRET"],
+  phone: ["BOLNA_API_KEY", "PHONE_BRIDGE_SECRET", "APP_URL"],
+  /** Only what the chat and speech endpoints Bolna calls need. */
+  phoneBridge: ["PHONE_BRIDGE_SECRET", "APP_URL"],
   billing: ["DODO_API_KEY", "DODO_ENVIRONMENT", "DODO_WEBHOOK_SECRET", "DODO_PRODUCT_IN_MONTH", "DODO_PRODUCT_IN_YEAR", "DODO_PRODUCT_INTL_MONTH", "DODO_PRODUCT_INTL_YEAR"],
 } as const satisfies Record<string, readonly EnvVarName[]>;
 

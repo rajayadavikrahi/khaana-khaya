@@ -16,6 +16,12 @@ const perDay = {
   voiceNote: 6,
   /** "Did that sound like Mummy?" */
   rating: 20,
+  /** Verification calls that read out a code. */
+  phoneVerify: 3,
+  /** Code guesses. */
+  phoneCheck: 12,
+  /** "Ring my phone now". */
+  phoneCall: 10,
   notesExtract: 8,
   photo: 10,
   testCall: 5,

@@ -1,5 +1,7 @@
 import { and, desc, eq, gte } from "drizzle-orm";
 import { Hono } from "hono";
+import { groupReady } from "../env";
+import { finishStalePhoneCalls } from "../phone/core";
 import { z } from "zod";
 import { limits } from "../../config/limits";
 import { dodgesToday } from "../call/finish";
@@ -48,6 +50,8 @@ callsRoutes.get("/today", async (c) => {
 
 callsRoutes.get("/", async (c) => {
   const u = c.get("user");
+  // Phone calls whose end we haven't heard about yet: ask Bolna.
+  if (groupReady("phone")) await finishStalePhoneCalls(u.id).catch(() => 0);
   const rows = await db()
     .select({
       id: schema.call.id,
@@ -62,6 +66,7 @@ callsRoutes.get("/", async (c) => {
       costInr: schema.call.costInr,
       medianLatencyMs: schema.call.medianLatencyMs,
       voiceKind: schema.call.voiceKind,
+      channel: schema.call.channel,
       hasTranscript: schema.call.transcriptSealed,
     })
     .from(schema.call)

@@ -6,6 +6,7 @@ import { limits } from "../../config/limits";
 import { api } from "../lib/api";
 import { authClient } from "../lib/auth-client";
 import { useApp } from "./AppShell";
+import { PhoneCalls } from "./PhoneCalls";
 
 const ok = z.object({ ok: z.literal(true) }).loose();
 
@@ -127,6 +128,8 @@ export function SettingsPage() {
           </p>
         )}
       </form>
+
+      <PhoneCalls initialPhone={p?.userPhone ?? ""} />
 
       <section className="mt-12 max-w-lg border-t border-line pt-8" aria-labelledby="more-title">
         <h2 id="more-title" className="text-h3 font-light">

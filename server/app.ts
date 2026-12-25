@@ -9,6 +9,7 @@ import { jobRoutes } from "./routes/jobs";
 import { meRoutes } from "./routes/me";
 import { pushRoutes } from "./routes/push";
 import { billingRoutes } from "./routes/billing";
+import { phoneRoutes } from "./routes/phone";
 import { voiceNoteRoutes } from "./routes/voicenote";
 import { remindersRoutes } from "./routes/reminders";
 import { mummyLinkRoutes } from "./routes/mummy-link";
@@ -67,6 +68,7 @@ app.route("/push", pushRoutes);
 app.route("/reminders", remindersRoutes);
 app.route("/billing", billingRoutes);
 app.route("/voicenote", voiceNoteRoutes);
+app.route("/phone", phoneRoutes);
 app.route("/", jobRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

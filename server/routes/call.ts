@@ -5,19 +5,16 @@ import type { ServerWebSocket } from "bun";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { findLanguage, type LanguageConfig } from "../../config/languages";
+import type { LanguageConfig } from "../../config/languages";
 import { limits } from "../../config/limits";
-import { fixedLines } from "../../config/scripts";
 import { clientMessage, type ServerMessage } from "../../shared/call-protocol";
 import { buildCallContext } from "../call/context";
+import { callableLanguage, loadUserCallData } from "../call/user-context";
 import { recordCallEnd, userCallsKey } from "../call/finish";
 import type { ReminderKind } from "../call/prompts";
 import { CallSession, loadSnapshot, type CallSnapshot, type OpenedVoice } from "../call/session";
 import { sessionUser } from "../auth";
 import { retrySoon } from "../reminders/engine";
-import { open, openBytes, openJson } from "../crypto/seal";
-import type { Mood } from "../../config/voices";
-import { styleForPrompt, styleSchema } from "../mummy/style";
 import { db, schema } from "../db/client";
 import { optionalEnv } from "../env";
 import { claimCallSlot, creditsLeftToday } from "../guard/credits";
@@ -26,23 +23,14 @@ import { clientIp, originAllowed } from "../guard/request";
 import { requireAdult, requireUser, type UserVars } from "../guard/session";
 import { issueTicket, redeemTicket, type TicketPayload } from "../guard/ticket";
 import { logError } from "../ledger";
-import { notesForPrompt, notesSchema } from "../mummy/notes";
-import { voiceSourceFor } from "../mummy/voice";
 import { istDate, redis } from "../redis";
-import { isCloneLanguageCode, openClonedVoiceStream, type VoiceSource } from "../sarvam/cloned-voice";
+import { isCloneLanguageCode, openClonedVoiceStream } from "../sarvam/cloned-voice";
 import { openStockVoiceStream } from "../sarvam/stock-voice";
 
 type Vars = { Variables: { ticket: TicketPayload; language: LanguageConfig; releaseSlot: () => Promise<void> } };
 
 /** A call costs about ₹1–3. Don't start one with less than this left today. */
 const callReserveInr = 3;
-
-/** A language can be used for calls only if it is enabled and has its fixed lines and a stock voice. */
-function callableLanguage(id: string): LanguageConfig | null {
-  const lang = findLanguage(id);
-  if (!lang || !lang.enabled || !lang.stockSpeaker || !(lang.id in fixedLines)) return null;
-  return lang;
-}
 
 export const callRoutes = new Hono<Vars>();
 
@@ -158,49 +146,7 @@ type UserContext = {
 };
 
 async function userContext(userId: string, reminderId: string | null, lang: LanguageConfig, stock: () => Promise<OpenedVoice>): Promise<UserContext> {
-  const [m] = await db().select().from(schema.mummy).where(eq(schema.mummy.userId, userId)).limit(1);
-  let nickname: string | null = null;
-  let notes: string | null = null;
-  if (m?.notesSealed) {
-    const parsed = notesSchema.safeParse(openJson(m.notesSealed));
-    if (parsed.success) {
-      nickname = parsed.data.nickname;
-      notes = notesForPrompt(parsed.data) || null;
-    }
-  }
-  let style: string | null = null;
-  let pace: number | undefined;
-  if (m?.styleSealed) {
-    const parsed = styleSchema.safeParse(openJson(m.styleSealed));
-    if (parsed.success) {
-      style = styleForPrompt(parsed.data, lang.name);
-      pace = parsed.data.pace;
-    }
-  }
-  const [p] = await db()
-    .select({ firstName: schema.profile.firstName, addressAs: schema.profile.addressAs, timeZone: schema.profile.timeZone })
-    .from(schema.profile)
-    .where(eq(schema.profile.userId, userId))
-    .limit(1);
-  nickname ??= p?.firstName ?? null;
-  const addressAs = p?.addressAs ?? "neutral";
-  const timeZone = p?.timeZone ?? "Asia/Kolkata";
-  let reminderKind: ReminderKind | null = null;
-  let reminderLabel: string | null = null;
-  if (reminderId) {
-    const [r] = await db().select().from(schema.reminder).where(and(eq(schema.reminder.id, reminderId), eq(schema.reminder.userId, userId))).limit(1);
-    if (r) {
-      reminderKind = r.kind;
-      reminderLabel = r.labelSealed ? open(r.labelSealed) : null;
-    }
-  }
-  const source = m ? voiceSourceFor(m) : null;
-  // Her mood clips become the voice for that mood. Only loaded when her voice is on.
-  const moodSources: Partial<Record<Mood, VoiceSource>> = {};
-  if (m && source) {
-    const rows = await db().select({ mood: schema.mummyMood.mood, clip: schema.mummyMood.clipSealed }).from(schema.mummyMood).where(eq(schema.mummyMood.mummyId, m.id));
-    for (const r of rows) moodSources[r.mood] = { kind: "ref_audio", base64: Buffer.from(openBytes(r.clip)).toString("base64") };
-  }
+  const { nickname, notes, style, pace, reminderKind, reminderLabel, addressAs, timeZone, source, moodSources } = await loadUserCallData(userId, reminderId, lang, { moodClips: true });
   const cloneCode = lang.cloneCode;
   const openVoice = async (): Promise<OpenedVoice> => {
     if (!source || !isCloneLanguageCode(cloneCode)) return stock();

@@ -29,7 +29,9 @@
     "app-screens": "bun tests/app-screens.ts",
     "make:sample": "bun scripts/make-sample-call.ts",
     "verify": "bun scripts/verify.ts",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "test:phone-bridge": "bun tests/phone-bridge.ts",
+    "setup:phone": "bun scripts/setup-phone.ts"
   },
   "dependencies": {
     "@better-auth/telemetry": "1.7.32",

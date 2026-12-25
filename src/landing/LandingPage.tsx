@@ -3,22 +3,12 @@ import { useRef } from "react";
 import { limits } from "../../config/limits";
 import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Halftone } from "./Halftone";
+import { HalftoneField } from "./HalftoneField";
 import { HeroWindow } from "./HeroWindow";
 import { useSignedIn } from "../lib/useSignedIn";
 import { PixelFooter, PixelSections } from "./PixelSections";
 
 const ease = [0.16, 1, 0.3, 1] as const;
-
-/* Halftone cluster positions: [x, y, radius] as fractions of the canvas. Module-level so they stay stable. */
-const heroLeft: [number, number, number][] = [
-  [0.05, 0.55, 0.5],
-  [0.25, 0.95, 0.3],
-];
-const heroRight: [number, number, number][] = [
-  [0.95, 0.35, 0.5],
-  [0.7, 0.9, 0.28],
-];
 
 export function LandingPage() {
   const answerRef = useRef<HTMLButtonElement>(null);
@@ -70,8 +60,7 @@ export function LandingPage() {
       <main id="main" tabIndex={-1} className="outline-none">
         {/* Hero */}
         <section aria-labelledby="hero-title" className="relative overflow-hidden">
-          <Halftone className="absolute left-0 top-0 hidden h-full w-[28%] opacity-90 md:block" anchors={heroLeft} />
-          <Halftone className="absolute right-0 top-0 hidden h-full w-[28%] opacity-90 md:block" anchors={heroRight} />
+          <HalftoneField className="absolute inset-x-0 bottom-0 h-[72%] w-full opacity-80 sm:opacity-95" />
           <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 md:pt-20">
             <motion.p
               initial={reduce ? false : { opacity: 0, y: 10 }}
@@ -125,10 +114,12 @@ export function LandingPage() {
             >
               Runs on Sarvam AI: Saaras · Sarvam 105B · Prism · Bulbul · voice cloning
             </motion.p>
-            <div ref={windowRef} className="mt-12 text-left">
+            <div ref={windowRef} className="relative mx-auto mt-12 max-w-5xl text-left">
+              {/* An offset brand frame behind the window. */}
+              <div aria-hidden="true" className="absolute -left-2.5 -top-2.5 bottom-10 right-10 rounded-2xl bg-brand sm:-left-4 sm:-top-4" />
               <HeroWindow answerRef={answerRef} />
             </div>
-            <p className="mx-auto mt-5 max-w-[48ch] text-small text-fg-muted">
+            <p className="relative mx-auto mt-5 max-w-[48ch] rounded-full bg-bg/85 px-3 py-1 text-small text-fg-muted backdrop-blur-sm">
               The demo uses a stock AI voice, lasts {limits.call.demoMaxSeconds} seconds and needs your microphone. Nothing is recorded.
             </p>
           </div>

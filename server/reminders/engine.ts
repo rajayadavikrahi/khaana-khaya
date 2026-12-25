@@ -3,9 +3,10 @@ import { Client, Receiver } from "@upstash/qstash";
 import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/client";
-import { env, optionalEnv } from "../env";
+import { env, groupReady, optionalEnv } from "../env";
 import { logError } from "../ledger";
 import { pushToUser } from "../push";
+import { startPhoneCall } from "../phone/core";
 import { redis } from "../redis";
 import { localParts, nextRun, inQuietHours, snoozeUntil } from "./schedule";
 
@@ -121,7 +122,7 @@ const titles: Record<ReminderRow["kind"], { en: string; hi: string }> = {
   sleep: { en: "Phone neeche. Sone ka time.", hi: "Phone नीचे रखो, सोने का time." },
 };
 
-export type FireOutcome = "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled" | "answered" | "missed" | "missed_note";
+export type FireOutcome = "phoned" | "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled" | "answered" | "missed" | "missed_note";
 
 /** Handles one delivered occurrence (or a Later). Rings at most once per occurrence. */
 export async function fire(body: FireBody): Promise<FireOutcome> {
@@ -140,6 +141,15 @@ export async function fire(body: FireBody): Promise<FireOutcome> {
   if (inQuietHours(local.hh, local.mm, p.quietStart, p.quietEnd)) return "quiet";
 
   await db().update(schema.reminder).set({ lastFiredAt: new Date() }).where(eq(schema.reminder.id, r.id));
+  // Reminders can ring the real phone. If the phone line can't start, the app rings instead.
+  if (p.callChannel === "phone" && groupReady("phone")) {
+    const [u] = await db().select({ id: schema.user.id, email: schema.user.email }).from(schema.user).where(eq(schema.user.id, r.userId)).limit(1);
+    if (u) {
+      const started = await startPhoneCall(u, "scheduled", r.id);
+      if (started.ok) return "phoned";
+      await logError("phone_reminder", `${started.error}: ${started.message}`);
+    }
+  }
   const lang = p.language === "en" ? "en" : "hi";
   const sent = await pushToUser(
     r.userId,

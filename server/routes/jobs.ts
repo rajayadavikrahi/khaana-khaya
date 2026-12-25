@@ -2,7 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { and, isNotNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { db, schema } from "../db/client";
-import { env } from "../env";
+import { env, groupReady } from "../env";
+import { finishStalePhoneCalls } from "../phone/core";
 import { logError } from "../ledger";
 import { fire, fireBody, repairSchedules, verifyQstash } from "../reminders/engine";
 
@@ -36,6 +37,7 @@ jobRoutes.get("/cron/daily", async (c) => {
   const result: Record<string, number> = {};
   try {
     result.repaired = await repairSchedules();
+    if (groupReady("phone")) result.phoneFinished = await finishStalePhoneCalls(null);
     const cleared = await db()
       .update(schema.call)
       .set({ transcriptSealed: null, transcriptDeleteAfter: null })
