@@ -16,7 +16,8 @@
     "spike:ws": "bun scripts/spike-ws.ts",
     "test:call": "bun scripts/test-call.ts",
     "screens": "bun tests/screens.ts",
-    "test:browser-call": "bun tests/browser-call.ts"
+    "test:browser-call": "bun tests/browser-call.ts",
+    "vercel:env": "bun scripts/vercel-env.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",
