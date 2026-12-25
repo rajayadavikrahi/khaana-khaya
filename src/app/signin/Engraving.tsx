@@ -67,6 +67,8 @@ type Layer = {
   /** Extra width on each side, for panning. */
   margin: number;
   ridgeAt: (x: number) => number;
+  /** Fully etched; until then it isn't drawn. */
+  ready: boolean;
 };
 
 type LayerSpec = { base: number; amp: number; freq: number; seed: number; depth: number; light: number; spacing: number; trees?: number; house?: boolean };
@@ -102,7 +104,7 @@ function drawPine(g: CanvasRenderingContext2D, x: number, y: number, h: number, 
   }
 }
 
-function buildLayer(spec: LayerSpec, w: number, h: number, dpr: number, narrow: boolean): Layer {
+function buildLayer(spec: LayerSpec, w: number, h: number, dpr: number, narrow: boolean): { layer: Layer; job: Generator<void> } {
   const margin = Math.round(w * 0.06 * (0.4 + spec.depth));
   const cw = w + margin * 2;
   const canvas = document.createElement("canvas");
@@ -131,8 +133,10 @@ function buildLayer(spec: LayerSpec, w: number, h: number, dpr: number, narrow: 
     const hv = (heights[i0] ?? 0) * (1 - f) + (heights[i0 + 1] ?? 0) * f;
     return h * (spec.base - spec.amp * hv);
   };
-  const layer: Layer = { canvas, depth: spec.depth, margin, ridgeAt };
-  if (!g) return layer;
+  const layer: Layer = { canvas, depth: spec.depth, margin, ridgeAt, ready: false };
+  // The etching is drawn a slice at a time (see the frame loop), so it never blocks the page.
+  function* paint(): Generator<void> {
+  if (!g) return;
   g.scale(dpr, dpr);
   const r = rng(spec.seed * 977);
 
@@ -166,6 +170,7 @@ function buildLayer(spec: LayerSpec, w: number, h: number, dpr: number, narrow: 
     const lit = facing > 0 ? 0.3 + 0.7 * facing ** 0.55 : 0.08 + 0.2 * (1 + facing);
     const fade = Math.exp(-below / ((h - top) * 0.55 + 1));
     const a = spec.light * lit * (0.35 + 0.65 * fade) * (0.7 + r() * 0.45);
+    if (i % 600 === 599) yield;
     if (a < 0.06) continue;
     // Direction: along the slope, always heading downhill.
     const dir = Math.abs(sl) < 0.25 ? (r() < 0.5 ? -0.25 : 0.25) : sl;
@@ -220,12 +225,15 @@ function buildLayer(spec: LayerSpec, w: number, h: number, dpr: number, narrow: 
     g.strokeStyle = strokeColor(0.8);
     g.strokeRect(hx + 4, hy - 20, 3, 6);
   }
-  return layer;
+  layer.ready = true;
+  }
+  return { layer, job: paint() };
 }
 
 /* ---------- The living parts ---------- */
 
 type World = {
+  jobs: Generator<void>[];
   w: number;
   h: number;
   layers: Layer[];
@@ -280,15 +288,20 @@ function buildWorld(w: number, h: number, dpr: number): World {
     { base: at(0.78), amp: 0.12 * (1 - sky) * 2.2 * tall, freq: 3.6, seed: 29, depth: 0.68, light: 0.9, spacing: 2.3, trees: narrow ? 6 : 12 },
     { base: at(0.93), amp: 0.04 * (1 - sky) * 2.2 * tall, freq: 5, seed: 41, depth: 1, light: 1, spacing: 2.2, trees: narrow ? 4 : 9 },
   ];
-  const layers = specs.map((s) => buildLayer(s, w, h, dpr, narrow));
+  const built = specs.map((s) => buildLayer(s, w, h, dpr, narrow));
+  const layers = built.map((b) => b.layer);
+  const jobs = built.map((b) => b.job);
   const r = rng(99);
   const stars = Array.from({ length: Math.round((w * h * sky) / 2600) }, () => ({ x: r() * w, y: r() * h * sky * 0.95, r: 0.4 + r() * 1.1, p: r() * 10 }));
-  return { w, h, layers, stars, moon: buildMoon(dpr, Math.max(26, Math.min(48, w * 0.03))), houseLayer: 1, trackY: h * at(0.86) };
+  return { jobs, w, h, layers, stars, moon: buildMoon(dpr, Math.max(26, Math.min(48, w * 0.03))), houseLayer: 1, trackY: h * at(0.86) };
 }
 
-function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, py: number, dpr: number) {
+function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, py: number, dpr: number, mode: "all" | "static" | "dynamic" = "all", drift = true) {
+  const stat = mode !== "dynamic";
+  const dyn = mode !== "static";
   const { w, h } = world;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (stat) {
   // Sky
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, INK);
@@ -296,12 +309,14 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
   sky.addColorStop(1, INK);
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
-  for (const s of world.stars) {
+  }
+  if (dyn) for (const s of world.stars) {
     const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.3 + s.p * 3));
     g.fillStyle = strokeColor(tw * 0.8);
     g.fillRect(s.x + px * 2, s.y + py * 2, s.r, s.r);
   }
   // Moon and its halo, upper right.
+  if (stat) {
   const mr = world.moon.width / dpr / 2;
   const mx = w * (w < 700 ? 0.82 : 0.8) + px * 4;
   const my = h * (w < 700 ? 0.1 : 0.14) + Math.sin(t * 0.05) * 4;
@@ -312,9 +327,10 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
   g.fillRect(mx - mr * 5, my - mr * 5, mr * 10, mr * 10);
   g.drawImage(world.moon, mx - mr, my - mr, mr * 2, mr * 2);
 
+  }
   // Birds, a loose V crossing now and then.
   const bt = (t % 26) / 26;
-  if (bt < 0.6) {
+  if (dyn && bt < 0.6) {
     const bx = -60 + (bt / 0.6) * (w + 120);
     const by = h * 0.22 + Math.sin(t * 0.4) * 12;
     for (let i = 0; i < 5; i++) {
@@ -332,11 +348,11 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
   }
 
   // Ranges, back to front, with mist between them.
-  const pan = Math.sin(t * 0.045) * 0.9;
+  const pan = drift ? Math.sin(t * 0.045) * 0.9 : 0;
   world.layers.forEach((L, i) => {
     const off = -L.margin + (pan + px) * L.margin * 0.9;
-    g.drawImage(L.canvas, off, py * 6 * L.depth, L.canvas.width / dpr, h);
-    if (i === world.houseLayer) {
+    if (stat && L.ready) g.drawImage(L.canvas, off, py * 6 * L.depth, L.canvas.width / dpr, h);
+    if (dyn && i === world.houseLayer) {
       const hx = (L.canvas.width / dpr) * 0.24 + off;
       const hy = L.ridgeAt((L.canvas.width / dpr) * 0.24) + py * 6 * L.depth;
       // Her window, warm and flickering a little.
@@ -370,7 +386,7 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
         g.stroke();
       }
     }
-    if (i < world.layers.length - 1) {
+    if (dyn && i < world.layers.length - 1) {
       // Mist: faint drifting dashes along the range's foot.
       const next = world.layers[i + 1];
       const y0 = next ? next.ridgeAt(w / 2 + next.margin) : h;
@@ -385,7 +401,7 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
         g.stroke();
       }
     }
-    if (i === world.layers.length - 2) {
+    if (dyn && i === world.layers.length - 2) {
       // The night train, running along the valley: lit windows, a long tail of smoke.
       const L2 = world.layers[world.layers.length - 1];
       const cars = 7;
@@ -439,11 +455,22 @@ function draw(g: CanvasRenderingContext2D, world: World, t: number, px: number, 
   });
 
   // Fade the top of the ranges into the sky, and a soft vignette.
+  if (!stat) return;
   const vig = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.8);
   vig.addColorStop(0, "rgba(0,0,0,0)");
   vig.addColorStop(1, "rgba(0,0,0,0.55)");
   g.fillStyle = vig;
   g.fillRect(0, 0, w, h);
+}
+
+/** Runs etching slices for up to `budget` ms. Returns true when everything is etched. */
+function work(world: World, budget: number): boolean {
+  const end = performance.now() + budget;
+  while (world.jobs.length > 0 && performance.now() < end) {
+    const job = world.jobs[0];
+    if (!job || job.next().done) world.jobs.shift();
+  }
+  return world.jobs.length === 0;
 }
 
 export function Engraving({ className = "" }: { className?: string }) {
@@ -460,7 +487,13 @@ export function Engraving({ className = "" }: { className?: string }) {
     let last = 0;
     let t = 18;
     let drawn = 0;
+    let timer = 0;
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    // Parallax only for a mouse on a wide screen; elsewhere the etched ranges are baked into one
+    // still image and only the small living parts are drawn each frame.
+    const parallax = window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 900;
+    let base: HTMLCanvasElement | null = null;
+    const startAt = performance.now() + 600;
 
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -469,7 +502,19 @@ export function Engraving({ className = "" }: { className?: string }) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       world = buildWorld(w, h, dpr);
+      base = null;
       draw(g, world, t, 0, 0, dpr);
+      if (reduce) {
+        // No animation: etch in slices, then show one still frame.
+        const built = world;
+        const step = () => {
+          if (world !== built) return;
+          const done = work(built, 12);
+          draw(g, built, t, 0, 0, dpr);
+          if (!done) timer = window.setTimeout(step, 16);
+        };
+        timer = window.setTimeout(step, 16);
+      }
     };
     const loop = (now: number) => {
       raf = 0;
@@ -478,9 +523,24 @@ export function Engraving({ className = "" }: { className?: string }) {
       t += dt;
       pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2);
       pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2);
+      // Etch after the first paint, a few milliseconds a frame.
+      if (world && now > startAt && world.jobs.length > 0 && work(world, 6) && !parallax) {
+        const b = document.createElement("canvas");
+        b.width = canvas.width;
+        b.height = canvas.height;
+        const bg = b.getContext("2d");
+        if (bg) {
+          draw(bg, world, t, 0, 0, dpr, "static", false);
+          base = b;
+        }
+      }
       if (world && now - drawn > 32) {
         drawn = now;
-        draw(g, world, t, pointer.x, pointer.y, dpr);
+        if (base) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.drawImage(base, 0, 0);
+          draw(g, world, t, 0, 0, dpr, "dynamic", false);
+        } else draw(g, world, t, parallax ? pointer.x : 0, parallax ? pointer.y : 0, dpr, "all", parallax);
       }
       if (!document.hidden) raf = requestAnimationFrame(loop);
     };
@@ -504,6 +564,7 @@ export function Engraving({ className = "" }: { className?: string }) {
     }
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("visibilitychange", onVis);
