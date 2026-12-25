@@ -12,6 +12,10 @@ export const models = {
   },
   conversation: {
     model: "sarvam-105b-conversations",
+    /** Replies are one or two short sentences. */
+    maxTokens: 120,
+    temperature: 0.8,
+    timeoutSeconds: 10,
   },
   decisions: {
     model: "sarvam-prism",

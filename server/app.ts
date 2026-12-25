@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { bahanaRoutes } from "./routes/bahana";
+import { callRoutes } from "./routes/call";
 import { spikeRoutes } from "./routes/spike";
 import { MissingEnvError, envGroups, groupReady, type EnvGroup } from "./env";
 
@@ -30,5 +32,7 @@ app.get("/health", (c) => {
 });
 
 app.route("/spike", spikeRoutes);
+app.route("/call", callRoutes);
+app.route("/bahana", bahanaRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

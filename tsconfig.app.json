@@ -20,5 +20,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "config"]
+  "include": ["src", "config", "shared"]
 }

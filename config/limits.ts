@@ -13,6 +13,10 @@ export const limits = {
     ticketTtlSeconds: 60,
     /** First tuning value for end-of-speech detection. */
     silenceWindowMs: 500,
+    /** Before the hard cap, Mummy wraps up with the fixed time-up line. */
+    wrapUpBeforeEndSeconds: 8,
+    /** Max size of one audio frame from the browser. */
+    maxClientFrameBytes: 64_000,
     /** Target: user's last word to Mummy's first sound. */
     targetReplyLatencyMs: 1500,
   },
@@ -21,6 +25,8 @@ export const limits = {
   },
   perIp: {
     demoCallsPerDay: 2,
+    /** Landing-page "Try the Bahana Meter" checks. Each costs a fraction of a paisa. */
+    bahanaChecksPerDay: 30,
   },
   global: {
     dailyCreditCapDefault: 150,

@@ -23,8 +23,9 @@ export type LanguageConfig = {
 };
 
 export const languages = [
-  { id: "hi", name: "Hindi", nativeName: "हिन्दी", script: "Devanagari", sttCode: "hi-IN", cloneCode: "hi-IN", stockSpeaker: null, enabled: true },
-  { id: "en", name: "English", nativeName: "English", script: "Latin", sttCode: "en-IN", cloneCode: "en-IN", stockSpeaker: null, enabled: true },
+  // Stock speakers are provisional picks from config/voices.ts until chosen by ear at STOP 2.
+  { id: "hi", name: "Hindi", nativeName: "हिन्दी", script: "Devanagari", sttCode: "hi-IN", cloneCode: "hi-IN", stockSpeaker: "roopa_hi_companion", enabled: true },
+  { id: "en", name: "English", nativeName: "English", script: "Latin", sttCode: "en-IN", cloneCode: "en-IN", stockSpeaker: "aparna_en_companion", enabled: true },
   { id: "ta", name: "Tamil", nativeName: "தமிழ்", script: "Tamil", sttCode: "ta-IN", cloneCode: "ta-IN", stockSpeaker: null, enabled: false },
   { id: "bn", name: "Bengali", nativeName: "বাংলা", script: "Bengali", sttCode: "bn-IN", cloneCode: "bn-IN", stockSpeaker: null, enabled: false },
   { id: "te", name: "Telugu", nativeName: "తెలుగు", script: "Telugu", sttCode: "te-IN", cloneCode: "te-IN", stockSpeaker: null, enabled: false },
@@ -39,4 +40,8 @@ export const languages = [
 export type LanguageId = (typeof languages)[number]["id"];
 
 export const defaultLanguageId: LanguageId = "hi";
+
+export function findLanguage(id: string): LanguageConfig | undefined {
+  return languages.find((l) => l.id === id);
+}
 export const defaultTimeZone = "Asia/Kolkata";
