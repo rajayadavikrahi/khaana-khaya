@@ -21,6 +21,8 @@ export const models = {
   },
   stockVoice: {
     model: "bulbul:v4-flash",
+    outputSampleRate: 22_050,
+    reconnectAttempts: 1,
   },
   clonedVoice: {
     encoding: "linear16",
