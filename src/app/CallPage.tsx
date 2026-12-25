@@ -56,8 +56,8 @@ export function CallPage() {
         {state.phase === "ringing" || state.phase === "idle" ? (
           <div className="flex flex-1 flex-col items-center text-center">
             <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a8adb5]">{kind && reminderLabel[kind] ? reminderLabel[kind] : "Incoming call"}</p>
-            <div className="mt-8 rounded-full bg-[#e6e8eb] p-3">
-              <BrandMark size={72} />
+            <div className="mt-8">
+              <BrandMark size={96} shape="circle" />
             </div>
             <p className="mt-5 text-[2rem] font-light leading-tight tracking-[-0.02em]">Mummy (AI)</p>
             <p className="mt-1 text-[0.9375rem] text-[#a8adb5]" role="status">

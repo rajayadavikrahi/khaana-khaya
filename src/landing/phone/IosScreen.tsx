@@ -132,8 +132,8 @@ function Waveform({ mode }: { mode: "speaking" | "listening" | "thinking" }) {
 
 function Avatar({ size }: { size: number }) {
   return (
-    <span className="mx-auto grid shrink-0 place-items-center rounded-full bg-[#e6e8eb]" style={{ width: size, height: size }}>
-      <BrandMark size={Math.round(size * 0.8)} />
+    <span className="mx-auto grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <BrandMark size={size} shape="circle" />
     </span>
   );
 }

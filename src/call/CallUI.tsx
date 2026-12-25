@@ -65,9 +65,7 @@ export function RoundButton(props: { label: string; onClick: () => void; tone: "
 export function Connecting({ text = "Connecting…" }: { text?: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center" role="status">
-      <div className="rounded-full bg-[#e6e8eb] p-3">
-        <BrandMark size={56} />
-      </div>
+      <BrandMark size={80} shape="circle" />
       <p className="mt-5 text-xl font-light">{text}</p>
       <p className="mt-2 max-w-[24ch] text-sm text-[#a8adb5]">If your browser asks, allow the microphone so Mummy can hear you.</p>
     </div>
