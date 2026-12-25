@@ -1,6 +1,7 @@
 import type { SarvamAI } from "sarvamai";
 import { models } from "../../config/models";
 import { sarvam, sarvamKey } from "./client";
+import { fault } from "../faults";
 import { makeSpeaker, type Speaker } from "./speaker";
 
 /** One-shot Bulbul synthesis (REST). Returns a WAV file. Used for samples, not live calls. */
@@ -31,6 +32,7 @@ export async function openStockVoiceStream(opts: {
   speaker: string;
   speakTimeoutMs?: number;
 }): Promise<Speaker> {
+  if (fault("all_voices")) throw new Error("fault: stock voice down");
   const t0 = performance.now();
   const cfg = models.stockVoice;
   const socket = await sarvam().textToSpeechStreaming.connect({

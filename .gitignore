@@ -19,6 +19,7 @@ spike-output/
 *.m4a
 *.mp3
 !public/**/*.mp3
+!public/sample-call.m4a
 
 # Test and tool output
 coverage/

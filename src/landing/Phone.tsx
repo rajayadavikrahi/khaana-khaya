@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Connecting, EndedCall, HangUpIcon, LiveCall, PhoneFrame, PhoneIcon, RoundButton } from "../call/CallUI";
+import { SampleCall } from "../call/SampleCall";
 import { useCall } from "../call/useCall";
 import { BrandMark } from "../components/BrandMark";
 
@@ -80,7 +81,8 @@ export function Phone({ answerRef }: { answerRef?: RefObject<HTMLButtonElement |
         ))}
       {(state.phase === "connecting" || state.phase === "ringing") && <Connecting />}
       {state.phase === "live" && <LiveCall state={state} onHangup={hangup} onMute={toggleMute} onPhoto={sendPhoto} />}
-      {state.phase === "ended" && <EndedCall state={state} onAgain={reset} />}
+      {state.phase === "ended" && state.endCode === "credit_cap" && <SampleCall text={state.endText ?? ""} />}
+      {state.phase === "ended" && state.endCode !== "credit_cap" && <EndedCall state={state} onAgain={reset} />}
     </PhoneFrame>
   );
 }

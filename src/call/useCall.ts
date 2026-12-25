@@ -25,6 +25,8 @@ export type CallState = {
   askPhoto: boolean;
   photoResult: { isFood: boolean; dish: string } | null;
   endText: string | null;
+  /** Machine-readable reason a call couldn't start, e.g. "credit_cap". */
+  endCode: string | null;
   endedOk: boolean;
   elapsed: number;
   maxSeconds: number;
@@ -44,6 +46,7 @@ const initial: CallState = {
   askPhoto: false,
   photoResult: null,
   endText: null,
+  endCode: null,
   endedOk: false,
   elapsed: 0,
   maxSeconds: 60,
@@ -53,7 +56,7 @@ const initial: CallState = {
 };
 
 const ticketResponse = z.object({ ticket: z.string(), maxSeconds: z.number() });
-const errorResponse = z.object({ message: z.string() });
+const errorResponse = z.object({ message: z.string(), error: z.string().optional() });
 
 type Audio = { ctx: AudioContext; stream: MediaStream; node: AudioWorkletNode; player: PcmPlayer };
 
@@ -93,6 +96,8 @@ export function useCall(target: CallTarget) {
   const connected = useRef(false);
   const answered = useRef(false);
   const prepared = useRef(false);
+  const reconnectTried = useRef(false);
+  const callIdRef = useRef<string | null>(null);
   const targetRef = useRef(target);
   targetRef.current = target;
 
@@ -299,6 +304,8 @@ export function useCall(target: CallTarget) {
     return true;
   }, [finish, patch, send, setLive]);
 
+  const reconnectRef = useRef<() => void>(() => undefined);
+
   const openSocket = useCallback(
     (ticket: string, prepare: boolean) => {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -320,7 +327,15 @@ export function useCall(target: CallTarget) {
         const m = serverMessage.safeParse(json);
         if (m.success) onServerMessage(m.data);
       };
-      socket.onclose = () => finish("The call dropped. Check your connection and call again.", false);
+      socket.onclose = (e: CloseEvent) => {
+        if (ws.current !== socket) return;
+        // A dropped network (not a clean close) gets one reconnect.
+        if (!ended.current && connected.current && e.code !== 1000 && !reconnectTried.current && callIdRef.current) {
+          reconnectRef.current();
+          return;
+        }
+        finish("The call dropped. Check your connection and call again.", false);
+      };
       // Never leave "Connecting…" on screen forever.
       setTimeout(() => {
         if (ws.current === socket && !connected.current && !ended.current) finish("Couldn't reach Mummy. Check your connection and try again.", false);
@@ -342,11 +357,13 @@ export function useCall(target: CallTarget) {
       const json: unknown = await r.json().catch(() => null);
       if (!r.ok) {
         const msg = errorResponse.safeParse(json);
+        if (msg.success && msg.data.error) patch({ endCode: msg.data.error });
         finish(msg.success ? msg.data.message : "Mummy couldn't call right now. Please try again in a few minutes.", false);
         return null;
       }
       const parsed = ticketResponse.parse(json);
-      patch({ maxSeconds: parsed.maxSeconds, callId: callIdFromTicket(parsed.ticket) });
+      callIdRef.current = callIdFromTicket(parsed.ticket);
+      patch({ maxSeconds: parsed.maxSeconds, callId: callIdRef.current });
       return parsed.ticket;
     } catch {
       finish("No internet connection. Check your network and try again.", false);
@@ -354,8 +371,39 @@ export function useCall(target: CallTarget) {
     }
   }, [finish, patch]);
 
+  reconnectRef.current = () => {
+    reconnectTried.current = true;
+    connected.current = false;
+    ws.current = null;
+    audio.current?.player.stop();
+    patch({ notice: "The line dropped. Reconnecting…" });
+    void (async () => {
+      try {
+        const r = await fetch("/api/call/resume", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ callId: callIdRef.current }),
+          credentials: "same-origin",
+          signal: AbortSignal.timeout(10_000),
+        });
+        const json: unknown = await r.json().catch(() => null);
+        const t = z.object({ ticket: z.string() }).safeParse(json);
+        if (!r.ok || !t.success || ended.current) {
+          finish("The call dropped and couldn't reconnect. Please call again.", false);
+          return;
+        }
+        openSocket(t.data.ticket, false);
+        patch({ notice: null });
+      } catch {
+        finish("The call dropped and couldn't reconnect. Check your connection and call again.", false);
+      }
+    })();
+  };
+
   const reset = useCallback(() => {
     cleanup();
+    reconnectTried.current = false;
+    callIdRef.current = null;
     ended.current = false;
     connected.current = false;
     answered.current = false;

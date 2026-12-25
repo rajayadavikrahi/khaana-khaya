@@ -10,7 +10,9 @@ import { fixedLines } from "../../config/scripts";
 import { clientMessage, type ServerMessage } from "../../shared/call-protocol";
 import { recordCallEnd, userCallsKey } from "../call/finish";
 import type { ReminderKind } from "../call/prompts";
-import { CallSession, type OpenedVoice } from "../call/session";
+import { CallSession, loadSnapshot, type CallSnapshot, type OpenedVoice } from "../call/session";
+import { sessionUser } from "../auth";
+import { retrySoon } from "../reminders/engine";
 import { open, openJson } from "../crypto/seal";
 import { db, schema } from "../db/client";
 import { optionalEnv } from "../env";
@@ -103,6 +105,28 @@ userCalls.post("/ticket", async (c) => {
 
 callRoutes.route("/user", userCalls);
 
+/* ---------- Reconnect a dropped call, once ---------- */
+
+callRoutes.post("/resume", async (c) => {
+  if (!originAllowed(c)) return c.json({ error: "forbidden_origin" }, 403);
+  const body = z.object({ callId: z.string().uuid() }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  const snap = await loadSnapshot(body.data.callId);
+  if (!snap) return c.json({ error: "gone", message: "That call can't be continued. Please call again." }, 410);
+  if (snap.userId) {
+    const u = await sessionUser(c.req.raw.headers);
+    if (u?.id !== snap.userId) return c.json({ error: "not_found" }, 404);
+  } else if (snap.ownerIp !== clientIp(c)) {
+    return c.json({ error: "not_found" }, 404);
+  }
+  const once = await redis().set(`call:resumed:${body.data.callId}`, 1, { nx: true, ex: 15 * 60 });
+  if (once !== "OK") return c.json({ error: "already_resumed", message: "That call already reconnected once. Please call again." }, 409);
+  const [row] = await db().select({ mode: schema.call.mode, language: schema.call.language }).from(schema.call).where(eq(schema.call.id, body.data.callId)).limit(1);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  const ticket = issueTicket({ kind: snap.userId ? "user" : "demo", sub: snap.userId, lang: row.language, mode: row.mode, callId: body.data.callId, reminderId: null, resume: true });
+  return c.json({ ticket });
+});
+
 /* ---------- The call socket ---------- */
 
 type UserContext = { nickname: string | null; notes: string | null; reminderKind: ReminderKind | null; reminderLabel: string | null; openVoice: () => Promise<OpenedVoice> };
@@ -166,7 +190,8 @@ callRoutes.get(
     const ticket = c.get("ticket");
     const language = c.get("language");
     const releaseSlot = c.get("releaseSlot");
-    const waitForAnswer = ticket.kind === "user" && c.req.query("prepare") === "1";
+    const waitForAnswer = ticket.kind === "user" && c.req.query("prepare") === "1" && !ticket.resume;
+    const ownerIp = clientIp(c);
     let session: CallSession | null = null;
     let raw: ServerWebSocket<unknown> | null = null;
 
@@ -197,7 +222,13 @@ callRoutes.get(
 
         void (async () => {
           try {
-            await db().insert(schema.call).values({ id: ticket.callId, userId: ticket.sub, mode: ticket.mode, language: language.id, voiceKind: "stock" });
+            let resume: CallSnapshot | null = null;
+            if (ticket.resume) {
+              resume = await loadSnapshot(ticket.callId);
+              if (!resume) throw new Error("resume state expired");
+            } else {
+              await db().insert(schema.call).values({ id: ticket.callId, userId: ticket.sub, mode: ticket.mode, language: language.id, voiceKind: "stock" });
+            }
             const ctx: UserContext = ticket.sub
               ? await userContext(ticket.sub, ticket.reminderId, language, stock)
               : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, openVoice: stock };
@@ -215,6 +246,8 @@ callRoutes.get(
               maxSeconds: ticket.kind === "demo" ? limits.call.demoMaxSeconds : limits.call.maxSeconds,
               waitForAnswer,
               openVoice: ctx.openVoice,
+              resume,
+              ownerIp,
               transport,
               onEnd: (summary) => {
                 // One line per call: numbers only, no transcript or personal data.
@@ -227,7 +260,14 @@ callRoutes.get(
             await session.start();
           } catch (err) {
             await logError("call_start", err instanceof Error ? err.message : String(err));
-            transport.json({ t: "ended", reason: "error", text: "Mummy couldn't connect. Please try again in a few minutes." });
+            // Sarvam (or something else) is down: apologise, and for a scheduled call, ring again in 15 minutes.
+            const retry = ticket.mode === "scheduled" && ticket.reminderId !== null;
+            if (retry && ticket.reminderId) await retrySoon(ticket.reminderId, 15);
+            transport.json({
+              t: "ended",
+              reason: "error",
+              text: retry ? "Sorry, Mummy couldn't connect right now. She'll call again in 15 minutes." : "Sorry, Mummy couldn't connect right now. Please try again in 15 minutes.",
+            });
             transport.close(1011, "start_failed");
             if (session) session.disconnected();
             else void releaseSlot();
@@ -271,8 +311,8 @@ callRoutes.get(
         if (pcm.byteLength === 0 || pcm.byteLength > limits.call.maxClientFrameBytes || pcm.byteLength % 2 !== 0) return;
         session.onClientAudio(pcm);
       },
-      onClose() {
-        if (session) session.disconnected();
+      onClose(evt) {
+        if (session) session.disconnected(evt.code);
         else void releaseSlot();
         raw = null;
       },

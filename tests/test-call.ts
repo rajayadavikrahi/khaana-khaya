@@ -22,7 +22,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { serverMessage } from "../shared/call-protocol";
 import { pcm16ToWav } from "../server/audio/wav";
-import { sealJson } from "../server/crypto/seal";
+import { seal, sealJson } from "../server/crypto/seal";
 import { db, schema } from "../server/db/client";
 import { sarvam } from "../server/sarvam/client";
 import { createTestUser, type TestUser } from "./lib/test-user";
@@ -66,9 +66,14 @@ const isLocal = /localhost|127\.0\.0\.1/.test(base);
 const fakeIp = isLocal ? `test-${crypto.randomUUID().slice(0, 8)}` : undefined;
 const asUser = process.argv.includes("--user");
 const withNotes = process.argv.includes("--notes");
+/** Give the test user a (fake) cloned voice, to test the fallback when it fails to load. */
+const fakeClone = process.argv.includes("--fake-clone");
 const prepare = process.argv.includes("--prepare");
 const barge = process.argv.includes("--barge");
 const photoPath = arg("--photo");
+const drop = process.argv.includes("--drop");
+let dropped = false;
+let callId: string | null = null;
 let testUser: TestUser | null = null;
 
 // --- 1. Caller audio, 16 kHz linear16, cached ---
@@ -99,6 +104,9 @@ if (asUser) {
   testUser = await createTestUser({ firstName: "Rohan" });
   headers.cookie = testUser.cookie;
   await db().update(schema.profile).set({ language: langArg }).where(eq(schema.profile.userId, testUser.id));
+  if (fakeClone) {
+    await db().insert(schema.mummy).values({ id: randomUUID(), userId: testUser.id, linkTokenHash: randomUUID(), linkExpiresAt: new Date(), status: "active", voiceKind: "cloned", language: langArg, sarvamVoiceIdSealed: seal("svc-test-not-real") });
+  }
   if (withNotes) {
     await db()
       .insert(schema.mummy)
@@ -127,6 +135,7 @@ if (!ticketRes.ok || !ticketJson.ticket) {
   process.exit(1);
 }
 console.log(`✅ ticket issued${asUser ? " (signed-in user)" : ""}`);
+callId = (JSON.parse(Buffer.from((ticketJson.ticket.split(".")[0] ?? ""), "base64url").toString()) as { callId: string }).callId;
 
 // --- 3. Call ---
 const outDir = new URL(`../spike-output/test-call-${new Date().toISOString().replace(/[:.]/g, "-")}/`, import.meta.url).pathname;
@@ -136,12 +145,14 @@ wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
 const wsHeaders: Record<string, string> = { origin };
 if (fakeIp) wsHeaders["x-real-ip"] = fakeIp;
 let sentencesThisTurn = 0;
+/** For the sample recording: Mummy turns (by file index) and caller lines, in order. */
+const captionLog: { who: "mummy" | "you"; text: string; turn: number }[] = [];
 let barged = false;
 
 const t0 = performance.now();
 /** Bun's WebSocket takes headers; the DOM type in this tsconfig doesn't know that. */
 const BunWebSocket = WebSocket as unknown as new (url: string, opts: { headers: Record<string, string> }) => WebSocket;
-const ws = new BunWebSocket(wsUrl.toString(), { headers: wsHeaders });
+let ws = new BunWebSocket(wsUrl.toString(), { headers: wsHeaders });
 ws.binaryType = "arraybuffer";
 
 let turn = 0;
@@ -178,8 +189,8 @@ function saveMummyTurn(): void {
   mummyAudio = [];
 }
 
-ws.onopen = () => console.log(`✅ socket open after ${Math.round(performance.now() - t0)} ms`);
-ws.onmessage = (e) => {
+const handleOpen = () => console.log(`✅ socket open after ${Math.round(performance.now() - t0)} ms`);
+const handleMessage = (e: MessageEvent) => {
   if (e.data instanceof ArrayBuffer) {
     if (lastWordAt !== null) {
       latencies.push(performance.now() - lastWordAt);
@@ -207,6 +218,7 @@ ws.onmessage = (e) => {
       sampleRate = m.sampleRate;
       sentencesThisTurn += 1;
       console.log(`${at}  Mummy: ${m.text}${m.interruptible ? "" : "  (can't be interrupted)"}`);
+      captionLog.push({ who: "mummy", text: m.text, turn: mummyTurn + 1 });
       if (barge && !barged && m.interruptible && turn >= 1 && sentencesThisTurn >= 2) {
         barged = true;
         console.log(`${at}  (caller talks over Mummy; 1 sentence heard)`);
@@ -236,6 +248,13 @@ ws.onmessage = (e) => {
       break;
     case "listening": {
       sentencesThisTurn = 0;
+      if (drop && !dropped && turn === 1) {
+        dropped = true;
+        console.log(`${at}  ✂️  simulating a dropped network`);
+        ws.close(4000, "test drop");
+        void reconnect();
+        break;
+      }
       const pcm = utterances[turn];
       if (!pcm) {
         console.log(`${at}  (no more lines, hanging up)`);
@@ -243,6 +262,7 @@ ws.onmessage = (e) => {
         break;
       }
       console.log(`${at}  You:   ${set.lines[turn]}`);
+      captionLog.push({ who: "you", text: set.lines[turn] ?? "", turn });
       turn += 1;
       void speakLine(pcm);
       break;
@@ -263,8 +283,10 @@ ws.onmessage = (e) => {
       break;
   }
 };
-ws.onclose = async (e) => {
+const handleClose = async (e: CloseEvent) => {
+  if (e.code === 4000) return; // our simulated drop
   saveMummyTurn();
+  await Bun.write(`${outDir}captions.json`, JSON.stringify({ lang: langArg, captions: captionLog }, null, 2));
   if (testUser) {
     await new Promise((r) => setTimeout(r, 1500));
     const [row] = await db().select().from(schema.call).where(eq(schema.call.userId, testUser.id));
@@ -277,3 +299,26 @@ ws.onclose = async (e) => {
   console.log(`Mummy's audio in ${outDir.replace(/.*spike-output/, "spike-output")}`);
   process.exit(latencies.length > 0 ? 0 : 1);
 };
+
+function attach(w: WebSocket): void {
+  w.binaryType = "arraybuffer";
+  w.onopen = handleOpen;
+  w.onmessage = handleMessage;
+  w.onclose = (e) => void handleClose(e);
+}
+
+async function reconnect(): Promise<void> {
+  const r = await fetch(new URL("/api/call/resume", base), { method: "POST", headers, body: JSON.stringify({ callId }) });
+  const j = (await r.json()) as { ticket?: string; message?: string };
+  if (!r.ok || !j.ticket) {
+    console.error(`❌ resume refused (${r.status}): ${j.message ?? ""}`);
+    process.exit(1);
+  }
+  console.log("✅ resume ticket issued; reconnecting");
+  const u = new URL(`/api/call/ws?ticket=${encodeURIComponent(j.ticket)}`, base);
+  u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+  ws = new BunWebSocket(u.toString(), { headers: wsHeaders });
+  attach(ws);
+}
+
+attach(ws);

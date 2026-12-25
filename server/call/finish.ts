@@ -40,9 +40,10 @@ export async function recordCallEnd(s: CallSummary): Promise<void> {
         transcriptDeleteAfter: keepTranscript ? new Date(Date.now() + limits.retention.transcriptDays * 86_400_000) : null,
       })
       .where(eq(schema.call.id, s.callId));
-    await spend(s.mode === "demo" ? "demo" : "call", s.costInr, { ...s.usage }, s.userId);
+    await spend(s.mode === "demo" ? "demo" : "call", s.spendInr, { ...s.usage }, s.userId);
     if (s.userId && s.endReason === "no_answer") await redis().decr(userCallsKey(s.userId, istDate()));
-    if (s.userId && s.dodged) await countDodge(s.userId);
+    // A dropped call may still resume; dodges are counted once, at the real end.
+    if (s.userId && s.dodged && s.endReason !== "dropped") await countDodge(s.userId);
   } catch (err) {
     await logError("call_record", err instanceof Error ? err.message : String(err));
   }

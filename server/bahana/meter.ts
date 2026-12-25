@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { models } from "../../config/models";
+import { fault } from "../faults";
 import { sarvam } from "../sarvam/client";
 
 /**
@@ -34,6 +35,7 @@ const answersSchema = z.object({
 });
 
 export async function scoreReply(input: { question: string; reply: string }): Promise<BahanaResult> {
+  if (fault("meter")) throw new Error("fault: meter down");
   const res = await sarvam().decisions.create(
     {
       model: models.decisions.model,

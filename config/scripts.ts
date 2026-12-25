@@ -16,6 +16,8 @@ export type FixedLines = {
   askPhoto: string;
   /** Said when the user stops answering for a while. */
   stillThere: string;
+  /** Said when a dropped call reconnects. */
+  resumed: string;
 };
 
 export const fixedLines: Partial<Record<LanguageId, FixedLines>> = {
@@ -25,6 +27,7 @@ export const fixedLines: Partial<Record<LanguageId, FixedLines>> = {
     safeFallback: "अरे, line थोड़ी खराब है। बस इतना बताओ, खाना खाया?",
     askPhoto: "अच्छा जी? तो plate की photo भेजो, अभी।",
     stillThere: "Hello? सुनाई दे रहा है?",
+    resumed: "हाँ, line कट गई थी। हाँ तो, बताओ?",
   },
   mr: {
     aiDisclosure: "मी AI मम्मी आहे, खऱ्या मम्मीपेक्षा कमी रागावते.",
@@ -32,6 +35,7 @@ export const fixedLines: Partial<Record<LanguageId, FixedLines>> = {
     safeFallback: "अरे, line जरा खराब आहे. फक्त एवढं सांग, जेवण झालं का?",
     askPhoto: "हो का? मग ताटाचा photo पाठव, आत्ताच.",
     stillThere: "Hello? ऐकू येतंय का?",
+    resumed: "हां, line कट झाली होती. बरं, सांग?",
   },
   en: {
     aiDisclosure: "I am AI Mummy. I get less angry than the real one.",
@@ -39,5 +43,6 @@ export const fixedLines: Partial<Record<LanguageId, FixedLines>> = {
     safeFallback: "Sorry, the line is a bit bad. Just tell me, did you eat?",
     askPhoto: "Oh really? Then send me a photo of your plate, right now.",
     stillThere: "Hello? Can you hear me?",
+    resumed: "Sorry, the line dropped. So, tell me?",
   },
 };

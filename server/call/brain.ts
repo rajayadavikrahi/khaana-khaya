@@ -1,6 +1,7 @@
 import type { SarvamAI } from "sarvamai";
 import { models } from "../../config/models";
 import { sarvam } from "../sarvam/client";
+import { fault } from "../faults";
 import { createSentenceSplitter } from "./sentences";
 
 export type ChatTurn = { role: "system" | "user" | "assistant"; content: string };
@@ -26,6 +27,45 @@ async function attempt(
   onSentence: (s: string) => void,
   signal: AbortSignal,
   sessionId: string,
+): Promise<Omit<ReplyResult, "failed">> {
+  if (fault("llm")) throw new Error("fault: model failed");
+  // Each attempt has its own deadline for the first words, on top of the call's own abort.
+  const attemptAbort = new AbortController();
+  const onOuterAbort = () => attemptAbort.abort();
+  signal.addEventListener("abort", onOuterAbort, { once: true });
+  let gotFirstToken = false;
+  const deadline = setTimeout(() => {
+    if (!gotFirstToken) attemptAbort.abort();
+  }, models.conversation.firstTokenTimeoutMs);
+  try {
+    if (fault("llm_slow")) {
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 60_000);
+        attemptAbort.signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+    }
+    if (attemptAbort.signal.aborted && !signal.aborted) throw new Error("model too slow");
+    return await streamOnce(turns, onSentence, attemptAbort.signal, sessionId, () => {
+      gotFirstToken = true;
+    });
+  } catch (err) {
+    if (attemptAbort.signal.aborted && !signal.aborted) throw new Error("model too slow");
+    throw err;
+  } finally {
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", onOuterAbort);
+  }
+}
+
+async function streamOnce(
+  turns: ChatTurn[],
+  onSentence: (s: string) => void,
+  signal: AbortSignal,
+  sessionId: string,
+  onFirstToken: () => void,
 ): Promise<Omit<ReplyResult, "failed">> {
   const t0 = performance.now();
   let firstSentenceMs: number | null = null;
@@ -56,6 +96,7 @@ async function attempt(
     if (chunk.usage) usage = chunk.usage;
     const delta = chunk.choices[0]?.delta?.content ?? "";
     if (!delta) continue;
+    onFirstToken();
     full += delta;
     for (const s of splitter.push(delta)) emit(s);
   }

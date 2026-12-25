@@ -1,6 +1,7 @@
 import type { SarvamAI } from "sarvamai";
 import { limits } from "../../config/limits";
 import { models } from "../../config/models";
+import { fault } from "../faults";
 import { sarvam, sarvamKey } from "./client";
 
 type SttLanguageCode = SarvamAI.SpeechToTextRealtimeStreamingLanguageCode;
@@ -28,6 +29,7 @@ export function isSttLanguageCode(code: string): code is SttLanguageCode {
 
 /** Realtime Saaras with Sarvam's own voice activity detection. */
 export async function openListener(opts: { languageCode: SttLanguageCode; events: ListenerEvents }): Promise<Listener> {
+  if (fault("sarvam_down")) throw new Error("fault: Sarvam is down");
   const t0 = performance.now();
   const cfg = models.speechToText;
   const socket = await sarvam().speechToTextRealtimeStreaming.connect({

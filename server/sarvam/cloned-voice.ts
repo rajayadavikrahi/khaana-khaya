@@ -2,6 +2,7 @@ import type { SarvamAI } from "sarvamai";
 import { models } from "../../config/models";
 import { sarvam, sarvamKey } from "./client";
 import { describeSarvamError, isTierLimit, type SarvamFailure } from "./errors";
+import { fault } from "../faults";
 import { makeSpeaker, type Speaker } from "./speaker";
 
 export type { Speaker, SpeakTiming } from "./speaker";
@@ -66,6 +67,7 @@ export async function openClonedVoiceStream(opts: {
   languageCode: CloneLanguageCode;
   speakTimeoutMs?: number;
 }): Promise<Speaker> {
+  if (fault("cloned_voice") || fault("all_voices")) throw new Error("fault: cloned voice down");
   const t0 = performance.now();
   const cfg = models.clonedVoice;
   const socket = await sarvam().voiceCloningStreaming.connect({

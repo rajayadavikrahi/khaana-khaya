@@ -1,6 +1,9 @@
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import { ipRateLimit } from "./guard/ip-limit";
 import { auth } from "./auth";
 import { accountRoutes } from "./routes/account";
+import { adminRoutes, healthRoutes } from "./routes/admin";
 import { bahanaRoutes } from "./routes/bahana";
 import { jobRoutes } from "./routes/jobs";
 import { meRoutes } from "./routes/me";
@@ -10,11 +13,23 @@ import { mummyLinkRoutes } from "./routes/mummy-link";
 import { callRoutes } from "./routes/call";
 import { callsRoutes } from "./routes/calls";
 import { spikeRoutes } from "./routes/spike";
-import { MissingEnvError, envGroups, groupReady, type EnvGroup } from "./env";
+import { MissingEnvError } from "./env";
 
 const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
 
 export const app = new Hono().basePath("/api");
+
+app.use(
+  "*",
+  secureHeaders({
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    strictTransportSecurity: "max-age=63072000; includeSubDomains",
+    referrerPolicy: "strict-origin-when-cross-origin",
+    xFrameOptions: "DENY",
+    crossOriginResourcePolicy: "same-origin",
+  }),
+);
+app.use("*", ipRateLimit);
 
 app.onError((err, c) => {
   if (err instanceof MissingEnvError) {
@@ -32,14 +47,11 @@ app.onError((err, c) => {
   return c.json({ error: "server_error", message: "Something went wrong on our side. Please try again." }, 500);
 });
 
-app.get("/health", (c) => {
-  const services = Object.fromEntries(
-    (Object.keys(envGroups) as EnvGroup[]).map((g) => [g, groupReady(g) ? "configured" : "not_configured"]),
-  );
-  return c.json({ ok: true, services });
-});
+app.route("/", healthRoutes);
+app.route("/admin", adminRoutes);
 
-app.route("/spike", spikeRoutes);
+// Step 2 diagnostics: off in production (an open socket with no login has no business there).
+if (!isProduction) app.route("/spike", spikeRoutes);
 app.route("/call", callRoutes);
 app.route("/bahana", bahanaRoutes);
 app.route("/me", meRoutes);

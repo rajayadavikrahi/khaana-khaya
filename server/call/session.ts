@@ -4,6 +4,8 @@ import { limits } from "../../config/limits";
 import { fixedLines, type FixedLines } from "../../config/scripts";
 import type { EndReason, ServerMessage } from "../../shared/call-protocol";
 import { scoreReply } from "../bahana/meter";
+import { openJson, sealJson } from "../crypto/seal";
+import { redis } from "../redis";
 import { isSttLanguageCode, openListener, type Listener } from "../sarvam/listener";
 import type { Speaker } from "../sarvam/speaker";
 import { generateReply, type ChatTurn, type ReplyResult } from "./brain";
@@ -45,6 +47,8 @@ export type CallSummary = {
   usage: Usage;
   visionCostInr: number;
   costInr: number;
+  /** Cost of this segment only (a resumed call adds to the earlier segment). */
+  spendInr: number;
   voiceFailed: boolean;
   answers: AnswerScore[];
   gentle: boolean;
@@ -76,7 +80,42 @@ export type CallSessionOptions = {
   openVoice: () => Promise<OpenedVoice>;
   transport: CallTransport;
   onEnd: (summary: CallSummary) => void;
+  /** Continue a dropped call from its saved state. */
+  resume?: CallSnapshot | null;
+  /** Who may resume: the user, or for demo calls the caller's IP. */
+  ownerIp?: string | null;
 };
+
+/** What a dropped call needs to continue on any server instance. Stored sealed in Redis for 10 minutes. */
+export type CallSnapshot = {
+  turns: ChatTurn[];
+  transcript: CallSummary["transcript"];
+  answers: AnswerScore[];
+  latencies: number[];
+  gentle: boolean;
+  foodPhotoVerified: boolean;
+  photoAsked: boolean;
+  photosChecked: number;
+  userTurns: number;
+  elapsedSeconds: number;
+  priorCostInr: number;
+  blockedSentences: number;
+  userId: string | null;
+  ownerIp: string | null;
+};
+
+const snapshotKey = (callId: string) => `call:resume:${callId}`;
+const snapshotTtl = 10 * 60;
+
+export async function loadSnapshot(callId: string): Promise<CallSnapshot | null> {
+  const sealed = await redis().get<string>(snapshotKey(callId));
+  if (!sealed) return null;
+  try {
+    return openJson(sealed) as CallSnapshot;
+  } catch {
+    return null;
+  }
+}
 
 function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
@@ -117,6 +156,9 @@ export class CallSession {
   private turnSentences: string[] = [];
   private turnInterrupted = false;
   private opener: Promise<ReplyResult> | null = null;
+  private readonly resumed: boolean;
+  private priorElapsed = 0;
+  private priorCostInr = 0;
   private readonly openerSentences: string[] = [];
   private readonly lines: FixedLines;
 
@@ -129,6 +171,23 @@ export class CallSession {
     const lines = fixedLines[opts.language.id as keyof typeof fixedLines];
     if (!lines) throw new Error(`No fixed lines for language ${opts.language.id}`);
     this.lines = lines;
+    const snap = opts.resume ?? null;
+    this.resumed = Boolean(snap);
+    if (snap) {
+      this.turns.push(...snap.turns);
+      this.transcript.push(...snap.transcript);
+      this.answers.push(...snap.answers);
+      this.latencies.push(...snap.latencies);
+      this.gentle = snap.gentle;
+      this.foodPhotoVerified = snap.foodPhotoVerified;
+      this.photoAsked = snap.photoAsked;
+      this.photosChecked = snap.photosChecked;
+      this.userTurns = snap.userTurns;
+      this.priorElapsed = snap.elapsedSeconds;
+      this.priorCostInr = snap.priorCostInr;
+      this.blockedSentences = snap.blockedSentences;
+      return;
+    }
     this.turns.push({
       role: "system",
       content: mummySystemPrompt({
@@ -149,7 +208,7 @@ export class CallSession {
     const sttCode = language.sttCode;
 
     // Start the opener while the sockets open, so she speaks the moment the call is answered.
-    this.opener = generateReply({
+    if (!this.resumed) this.opener = generateReply({
       turns: [...this.turns, { role: "user", content: openerInstruction }],
       onSentence: (s) => this.openerSentences.push(s),
       signal: this.callAbort.signal,
@@ -193,6 +252,10 @@ export class CallSession {
     if (this.ended) return;
 
     this.opts.transport.json({ t: "connected", maxSeconds: this.opts.maxSeconds, voice: this.voiceKind });
+    if (this.resumed) {
+      await this.beginResumed();
+      return;
+    }
     if (this.opts.waitForAnswer) {
       this.state = "ringing";
       this.opts.transport.json({ t: "ready" });
@@ -235,6 +298,44 @@ export class CallSession {
     }
     this.rememberMummy(spoken);
     this.finishSpeaking();
+  }
+
+  /** A dropped call reconnected: no AI line again (it was already said), just pick up where we were. */
+  private async beginResumed(): Promise<void> {
+    this.state = "speaking";
+    const left = Math.max(15, this.opts.maxSeconds - this.priorElapsed);
+    this.timers.push(setTimeout(() => this.onWrapUpDue(), Math.max(5, left - limits.call.wrapUpBeforeEndSeconds) * 1000));
+    this.timers.push(setTimeout(() => void this.end("time_up"), (left + 10) * 1000));
+    this.turnSentences = [];
+    this.turnInterrupted = false;
+    await this.say(this.lines.resumed, { interruptible: false });
+    this.finishSpeaking();
+  }
+
+  private elapsedSeconds(): number {
+    return this.priorElapsed + Math.round((performance.now() - this.startedAt) / 1000);
+  }
+
+  private saveSnapshot(): void {
+    const snap: CallSnapshot = {
+      turns: this.turns,
+      transcript: this.transcript,
+      answers: this.answers,
+      latencies: this.latencies,
+      gentle: this.gentle,
+      foodPhotoVerified: this.foodPhotoVerified,
+      photoAsked: this.photoAsked,
+      photosChecked: this.photosChecked,
+      userTurns: this.userTurns,
+      elapsedSeconds: this.elapsedSeconds(),
+      priorCostInr: this.priorCostInr + costInr(this.usage) + this.visionCostInr,
+      blockedSentences: this.blockedSentences,
+      userId: this.opts.userId,
+      ownerIp: this.opts.ownerIp ?? null,
+    };
+    void redis()
+      .set(snapshotKey(this.opts.callId), sealJson(snap), { ex: snapshotTtl })
+      .catch(() => undefined);
   }
 
   /** Microphone audio from the browser. Ignored unless we are listening. */
@@ -301,9 +402,10 @@ export class CallSession {
     void this.end("hangup");
   }
 
-  /** The browser socket closed. */
-  disconnected(): void {
-    void this.end("hangup", { notify: false });
+  /** The browser socket closed. Anything but a clean close counts as a dropped network. */
+  disconnected(code = 1000): void {
+    const answered = this.state !== "ringing" && this.state !== "starting";
+    void this.end(code === 1000 || !answered ? "hangup" : "dropped", { notify: false });
   }
 
   private startListening(): void {
@@ -413,6 +515,7 @@ export class CallSession {
     const text = sentences.join(" ").trim();
     this.turns.push({ role: "assistant", content: interrupted ? `${text}${text ? " " : ""}(interrupted)` : text });
     if (text) this.transcript.push({ who: "mummy", text });
+    this.saveSnapshot();
   }
 
   private async runMeter(question: string, reply: string): Promise<void> {
@@ -524,7 +627,10 @@ export class CallSession {
       this.opts.transport.json({ t: "ended", reason, text });
       this.opts.transport.close(1000, reason);
     }
+    if (reason === "dropped") this.saveSnapshot();
+    else void redis().del(snapshotKey(this.opts.callId)).catch(() => undefined);
     const flags = { gentle: this.gentle, foodPhotoVerified: this.foodPhotoVerified };
+    const segmentCost = costInr(this.usage) + this.visionCostInr;
     this.opts.onEnd({
       callId: this.opts.callId,
       mode: this.opts.mode,
@@ -532,13 +638,14 @@ export class CallSession {
       language: this.opts.language.id,
       voiceKind: this.voiceKind,
       endReason: answered || reason === "error" ? reason : "no_answer",
-      durationSeconds: Math.round((performance.now() - this.startedAt) / 1000),
+      durationSeconds: this.elapsedSeconds(),
       userTurns: this.userTurns,
       replyLatenciesMs: this.latencies.map(Math.round),
       medianReplyLatencyMs: median(this.latencies),
       usage: { ...this.usage, sttSeconds: Math.round(this.usage.sttSeconds) },
       visionCostInr: this.visionCostInr,
-      costInr: Number((costInr(this.usage) + this.visionCostInr).toFixed(3)),
+      costInr: Number((this.priorCostInr + segmentCost).toFixed(3)),
+      spendInr: Number(segmentCost.toFixed(4)),
       voiceFailed: this.voiceFailed,
       answers: [...this.answers],
       gentle: this.gentle,

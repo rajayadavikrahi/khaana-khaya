@@ -16,6 +16,8 @@ export const models = {
     maxTokens: 120,
     temperature: 0.8,
     timeoutSeconds: 10,
+    /** If no words arrive this fast, give up on this attempt (then retry once, then the safe line). */
+    firstTokenTimeoutMs: 4000,
   },
   decisions: {
     model: "sarvam-prism",

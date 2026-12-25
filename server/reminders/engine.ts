@@ -165,6 +165,16 @@ export async function later(userId: string, reminderId: string): Promise<"ok" | 
   return "ok";
 }
 
+/** Sarvam was down when a scheduled call started: ring again in `minutes`. */
+export async function retrySoon(reminderId: string, minutes: number): Promise<void> {
+  const at = new Date(Date.now() + minutes * 60_000);
+  try {
+    await publish({ reminderId, runAt: at.toISOString(), snooze: true }, at, `${reminderId}-retry-${Math.floor(at.getTime() / 60_000)}`);
+  } catch (err) {
+    await logError("qstash_publish", err instanceof Error ? err.message : String(err));
+  }
+}
+
 /** Daily cron: reschedule anything that missed its time or was never scheduled. */
 export async function repairSchedules(): Promise<number> {
   const stale = await db()

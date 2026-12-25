@@ -15,6 +15,8 @@ const payloadSchema = z.object({
   mode: z.enum(["demo", "now", "scheduled", "test"]),
   callId: z.string().uuid(),
   reminderId: z.string().nullable(),
+  /** Reconnecting a dropped call: continue from the saved state. */
+  resume: z.boolean().optional(),
   exp: z.number().int(),
   nonce: z.string().uuid(),
 });

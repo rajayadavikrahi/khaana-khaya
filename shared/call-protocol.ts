@@ -19,7 +19,7 @@ export const clientMessage = z.discriminatedUnion("t", [
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
-export const endReason = z.enum(["hangup", "time_up", "error", "server_busy", "no_answer"]);
+export const endReason = z.enum(["hangup", "time_up", "error", "server_busy", "no_answer", "dropped"]);
 export type EndReason = z.infer<typeof endReason>;
 
 export const serverMessage = z.discriminatedUnion("t", [

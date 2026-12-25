@@ -138,6 +138,7 @@ export function optionalEnv(source: Source = process.env) {
     return r.success && r.data !== undefined ? r.data : fallback;
   };
   const qstashUrl = blankToUndefined(source.QSTASH_URL);
+  const admins = blankToUndefined(source.ADMIN_EMAILS);
   return {
     dailyCreditCap: read("DAILY_CREDIT_CAP", limits.global.dailyCreditCapDefault),
     maxCallsPerUserPerDay: read("MAX_CALLS_PER_USER_PER_DAY", limits.perUser.maxCallsPerDayDefault),
@@ -145,6 +146,8 @@ export function optionalEnv(source: Source = process.env) {
     /** Only needed when the QStash console shows a non-default region URL. */
     qstashUrl: typeof qstashUrl === "string" ? qstashUrl : "https://qstash.upstash.io",
     port: read("PORT", 3001),
+    /** Comma-separated emails that may open the admin page. */
+    adminEmails: typeof admins === "string" ? admins.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean) : [],
   };
 }
 
