@@ -6,7 +6,9 @@ An AI that calls you in your own mother's voice, with her permission, and makes 
 
 **Live:** https://khaana-khaya.vercel.app. Tap **Answer** on the ringing phone for a real 60-second call, no login.
 
-![The landing page: a ringing phone under the headline "Khaana khaya?"](docs/images/hero.png)
+![The landing page: the headline "Khaana khaya?" above a live demo window with a ringing phone and a 3D steel thali Bahana Meter](docs/images/hero.png)
+
+The landing page is a live product: the phone really calls, and the 3D steel thali (Three.js, loaded lazily) swings to the real Bahana score of the call or of any excuse you type. Mobile Lighthouse: 100 performance, 100 accessibility.
 
 ## What it does
 
@@ -83,6 +85,8 @@ bun run dev                   # http://localhost:5173
 Google OAuth redirect URIs: `http://localhost:5173/api/auth/callback/google` and `https://<your-domain>/api/auth/callback/google`.
 
 Deploy: `bun run vercel:env https://<your-domain>` (copies `.env` to Vercel through stdin, never printed), then `npx vercel deploy --prod`.
+
+Testing the live site step by step, with two phones: [docs/production-testing.md](docs/production-testing.md).
 
 ### Tests
 
