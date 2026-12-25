@@ -1,0 +1,43 @@
+{
+  "name": "khaana-khaya",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --parallel dev:api dev:web",
+    "dev:api": "bun --watch api/server.ts",
+    "dev:web": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "setup:keys": "bun scripts/setup-keys.ts",
+    "check:env": "bun scripts/check-env.ts"
+  },
+  "dependencies": {
+    "@hono/bun": "^1.0.3",
+    "@neondatabase/serverless": "^1.2.2",
+    "@upstash/qstash": "^2.13.0",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.5",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "sarvamai": "^1.1.25",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "~1.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
+    "@vitejs/plugin-react": "^6.4.0",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

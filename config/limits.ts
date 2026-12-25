@@ -1,0 +1,51 @@
+/**
+ * Hard limits. Every number that caps spending or behaviour lives here.
+ * Values that can be overridden from env (DAILY_CREDIT_CAP etc.) are defaults only;
+ * the server reads the env override through server/env.ts.
+ */
+export const limits = {
+  call: {
+    /** Vercel free plan kills functions at 300 s, so calls stop well before that. */
+    maxSeconds: 180,
+    /** The demo call on the landing page, no login. */
+    demoMaxSeconds: 60,
+    /** Signed call ticket lifetime. */
+    ticketTtlSeconds: 60,
+    /** First tuning value for end-of-speech detection. */
+    silenceWindowMs: 500,
+    /** Target: user's last word to Mummy's first sound. */
+    targetReplyLatencyMs: 1500,
+  },
+  perUser: {
+    maxCallsPerDayDefault: 5,
+  },
+  perIp: {
+    demoCallsPerDay: 2,
+  },
+  global: {
+    dailyCreditCapDefault: 150,
+    maxConcurrentCallsDefault: 10,
+  },
+  dodges: {
+    /** Dodges in one day before the real Mummy is told. Counted in code, never by the AI. */
+    perDayBeforeAlert: 3,
+  },
+  audio: {
+    sampleRate: 16_000,
+    /** Sarvam STT rejects larger frames. */
+    maxFrameBytes: 16_000,
+  },
+  voiceSample: {
+    minSeconds: 10,
+    maxSeconds: 15,
+  },
+  mummyNotes: {
+    maxTalkSeconds: 120,
+  },
+  setupLink: {
+    ttlHours: 72,
+  },
+  retention: {
+    transcriptDays: 30,
+  },
+} as const;

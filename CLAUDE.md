@@ -1,0 +1,88 @@
+# Khaana Khaya?
+
+An AI that calls you in your own mother's voice, with her permission, and makes sure you eat, sleep, drink water and take your medicine. Built for the Sarvam AI Year-End Hackathon (track: Hit the Gym). Leaderboard updates close 12 AM IST, 30 December 2026.
+
+Users: Indian students and young professionals living away from home, 18+, mostly on mid-range Android phones with patchy 4G.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `bun run dev` | Bun API on :3001 and Vite on :5173 (Vite proxies `/api`, including WebSockets) |
+| `bun run setup:keys` | Generates app secrets into `.env`. Never prints, never overwrites. |
+| `bun run check:env` | Smallest real call to each service, ✅/❌ per variable name. Never prints values. |
+| `bun test` | Unit tests |
+| `bun run typecheck` | `tsc -b` over app and server projects |
+| `bun run build` | Typecheck and Vite production build |
+
+## Layout
+
+- `api/server.ts`: the only Vercel function. `Bun.serve()` running the Hono app, including the call WebSocket.
+- `server/`: server code (Hono app, env, Sarvam, DB). Must not live in `api/`, or Vercel makes each file a function.
+- `src/`: React app (Vite, React Router, Tailwind, Motion).
+- `config/`: typed config for limits, prices, model names, voices and languages. Shared by server and app.
+- `scripts/`: setup and check scripts.
+
+## Rules for every step
+
+- **Real, not faked.** No mock data, canned replies or "coming soon" buttons in the running app. No invented testimonials, customer logos, user counts or "backed by" claims. An empty state says it is empty.
+- **Nothing hard-coded.** Secrets come from env. Limits, prices, model names, voices and languages live in typed config files (`config/`), not scattered through the code.
+- **Secrets stay on the server.** Never put the Sarvam key in the browser, a log, a commit or the chat. Never print `.env` values. Ask the user to edit `.env` themselves.
+- **Read before you code.** The types inside the installed `sarvamai` package are the source of truth for Sarvam. For Vercel, read `npx vercel@latest docs inspect <path>`. Install current versions and read their docs instead of relying on memory.
+- **Commit at least once every day** with clear messages. The repo is public and the hackathon counts commit days.
+- Strict TypeScript, no `any`, validate every input with Zod. Short, plain English in the interface.
+- Env: features call `env("group")` from `server/env.ts`. It throws `MissingEnvError` naming the variable, and the Hono error handler turns that into a 503. Never read `process.env.X` directly elsewhere.
+
+## Stack
+
+- Bun 1.4 (1.4.5 locally), TypeScript, React with Vite, React Router, Tailwind, Motion
+- Hono on `Bun.serve()` in `api/server.ts`, including the call WebSocket
+- Neon Postgres with Drizzle, Better Auth with Google sign-in
+- Upstash Redis for rate limits, QStash for scheduled calls
+- `web-push` with an installable PWA
+- Vercel with `"bunVersion": "1.4.x"`, functions in Mumbai (`bom1`)
+
+### Version notes found on 25 December 2026
+
+- **Bun 1.4** is the Rust rewrite with breaking changes. Vercel accepts only `"1.4.x"` or `"1.x"` (`1.x` means 1.3.14). If `package.json` has `engines.node`, Vercel ignores `bunVersion`, so don't add it.
+- **Hono 5** removed `hono/bun`. Use `@hono/bun` for `upgradeWebSocket` and `websocket`.
+- **TypeScript 7** (native compiler). `tsc -b` works with the two project configs.
+- **Vite 8** uses Rolldown, and **React Router 8**'s `createBrowserRouter` and `RouterProvider` come from `react-router`.
+- **Zod 4**: use `{ error: "..." }` for messages.
+- The Vercel CLI needs Node 22 or later, and local Node is 20. Use `npx vercel@latest` with Node 22, or install it.
+- Vercel serves `api/server.ts` at `/api/server`. Any route in `vercel.json` must use that full path. Under Bun on Vercel, `server.upgrade()` headers are not applied, `drain` is not called, and `send()` never returns -1.
+- QStash reads `QSTASH_URL` when the account is not in the default region. It is optional and not in the template.
+- Better Auth's Google callback is `/api/auth/callback/google`.
+
+## Facts already checked (25 December 2026)
+
+**SDK.** `sarvamai` 1.1.25 connects both live sockets on Bun 1.4.5 (tested against a local stand-in, not the real API). Use `new SarvamAIClient({ apiSubscriptionKey })`.
+
+| Job | SDK client | Details |
+|---|---|---|
+| Hear the user | `speechToTextRealtimeStreaming` | `model: "saaras:v4"`, `mode: "codemix"`, `stream_type: "fast"`, `sample_rate: "16000"`, mono `linear16`. Frames under 16,000 bytes. Events: `vad.speech_start`, `transcript.partial`, `transcript.final`. |
+| Decide what Mummy says | `chat` (v2) | `sarvam-105b-conversations`, streaming, 32K context, no reasoning delay. |
+| Bahana Meter | `decisions` | `sarvam-prism`. `noul` returns probability of yes. `choice` returns one option with probabilities. |
+| Save Mummy's voice | `voiceCloning` | 10–15 s clean audio in, `svc-…` voice ID out. Delete works too. |
+| Speak as Mummy | `voiceCloningStreaming` | `config`, then `text`, then `flush`. Audio returns base64; `event_type: "final"` ends it. Use `linear16`. |
+| Backup voice | `textToSpeechStreaming` | `bulbul:v4-flash`. Speaker IDs look like `name_language_style`. Warm older female voice per language from Sarvam's Voices guide. |
+| Check the plate photo | `chat` (v2) | `gemma4` reads images as inline base64 data URLs only. Ask for a strict JSON schema. |
+
+**Traps:**
+- The cloning socket calls its language field `target_language_code`. The REST endpoint calls it `language_code`.
+- Cloned voices need native script. Romanised Hindi errors. The LLM writes Hindi in Devanagari, Tamil in Tamil script and so on, with English words in Latin script.
+- Odia is `or-IN` for STT but `od-IN` for cloning (see `config/languages.ts`).
+- Cloned voices in Sarvam's no-code "Voice Agents" product are enterprise-only. Do not use it. Build the call loop ourselves.
+- The saved-voice limit is unclear (5 on free in one doc, 50 on starter in another). On 403 `TIER_LIMIT_REACHED`, send Mummy's encrypted 15 s clip as `ref_audio` instead of a voice ID.
+- Vercel free plan ends every function at 300 s, and cron runs once a day. Cap calls at 3 minutes and use QStash for exact times.
+- `web-push` 4 has no default export: `import * as webpush from "web-push"`.
+- Connection state lives on one server instance. Anything that must survive goes in Postgres or Redis.
+
+**Prices (credit guard, `config/pricing.ts`):** STT ₹0.49/min, cloned or Bulbul voice ₹2 per 1,000 chars, Sarvam 105B ₹10 in and ₹25 out per million tokens, Prism ₹4 per million tokens. A 2-minute call should cost about ₹2–3. Budget: 1,000 credits.
+
+## Product rules that must hold in code
+
+- Every call opens with a fixed line, added by code, saying she is an AI. It cannot be skipped.
+- Dodges are counted in code, never by the AI. Hard limits (no money, OTPs, passwords, bank details, no body or weight talk, no medical advice) are enforced in code before anything is spoken.
+- Gentle mode: if the user sounds unwell, is avoiding food on purpose, or mentions self-harm, turn off the meter, jokes and dodge count, and show Tele-MANAS (check the number on the official site).
+- Never store call audio or plate photos. Encrypt voice samples, notes and transcripts with AES-256-GCM. Delete transcripts after 30 days.
