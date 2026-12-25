@@ -5,6 +5,7 @@ import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Halftone } from "./Halftone";
 import { HeroWindow } from "./HeroWindow";
+import { useSignedIn } from "../lib/useSignedIn";
 import { PixelFooter, PixelSections } from "./PixelSections";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -23,6 +24,7 @@ export function LandingPage() {
   const answerRef = useRef<HTMLButtonElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion() ?? false;
+  const signedIn = useSignedIn();
 
   const goToCall = () => {
     windowRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
@@ -53,7 +55,7 @@ export function LandingPage() {
           </ul>
           <div className="flex items-center gap-2">
             <a href="/app" className="btn btn-line hidden min-h-10 px-4 sm:inline-flex">
-              Sign in
+              {signedIn ? "Dashboard" : "Sign in"}
             </a>
             <button type="button" onClick={goToCall} className="btn btn-primary min-h-10 px-4">
               Try the call
@@ -112,7 +114,7 @@ export function LandingPage() {
                 Answer the demo call
               </button>
               <a href="/app" className="btn btn-line min-h-12 px-6">
-                Set up your Mummy
+                {signedIn ? "Open your dashboard" : "Set up your Mummy"}
               </a>
             </motion.div>
             <motion.p
@@ -132,7 +134,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <PixelSections onCall={goToCall} />
+        <PixelSections onCall={goToCall} signedIn={signedIn === true} />
       </main>
 
       <PixelFooter />

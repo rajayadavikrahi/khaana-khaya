@@ -11,7 +11,8 @@ import type { Speaker } from "../sarvam/speaker";
 import { generateReply, type ChatTurn, type ReplyResult } from "./brain";
 import { costInr, emptyUsage, type Usage } from "./cost";
 import { callResult, callWasDodge, excuseThreshold, type AnswerScore } from "./dodges";
-import { gentleRule, mummySystemPrompt, openerFor, type CallContext, type ReminderKind } from "./prompts";
+import type { Mood } from "../../config/voices";
+import { gentleRule, mummySystemPrompt, openerFor, splitMood, type CallContext, type ReminderKind } from "./prompts";
 import { hardLimitBroken, soundsLikeGentle } from "./safety";
 import { checkPlate, validPhotoDataUrl } from "./vision";
 import { models } from "../../config/models";
@@ -59,6 +60,8 @@ export type CallSummary = {
   dodged: boolean;
   result: ReturnType<typeof callResult>;
   blockedSentences: number;
+  /** How many of her lines were spoken in each mood. */
+  moods: Record<Mood, number>;
   /** User and Mummy lines only, for the user's own history. Never call audio. */
   transcript: { who: "you" | "mummy"; text: string }[];
 };
@@ -153,6 +156,9 @@ export class CallSession {
   private quietTimer: ReturnType<typeof setTimeout> | undefined;
   private wrapUpDue = false;
   private gentle = false;
+  /** The mood the model tagged this reply with. */
+  private turnMood: Mood = "calm";
+  private moodCounts: Record<Mood, number> = { calm: 0, scold: 0, happy: 0 };
   private readonly answers: AnswerScore[] = [];
   private photoAsked = false;
   private photoAskPending = false;
@@ -297,9 +303,13 @@ export class CallSession {
     if (first) this.addLlmUsage(first);
     const openerText = !first || first.failed ? [this.lines.safeFallback] : this.openerSentences;
     const spoken: string[] = [];
-    for (const s of openerText) {
+    this.turnMood = "calm";
+    for (const raw of openerText) {
       if (this.turnInterrupted || this.ended) break;
-      if (await this.say(s)) spoken.push(s);
+      const { mood, text: s } = splitMood(raw);
+      if (mood) this.turnMood = mood;
+      if (!s) continue;
+      if (await this.say(s, { mood: this.turnMood })) spoken.push(s);
     }
     if (this.turnInterrupted || this.ended) return;
     if (spoken.length === 0) {
@@ -466,7 +476,7 @@ export class CallSession {
 
     // Bahana Meter runs alongside the reply, so it adds no delay.
     if (!this.gentle) {
-      const lastAsked = [...this.turns].reverse().find((t) => t.role === "assistant")?.content ?? "Khaana khaya?";
+      const lastAsked = splitMood([...this.turns].reverse().find((t) => t.role === "assistant")?.content ?? "").text || "Khaana khaya?";
       void this.runMeter(lastAsked, said);
     }
     await this.respond(said, t0);
@@ -477,6 +487,7 @@ export class CallSession {
     // English calls drift into Hindi; a short steer with each turn keeps her in English (not shown to the user).
     const steer = this.opts.language.id === "en" ? "\n\n(Reply in English, Latin script only.)" : "";
     this.turns.push({ role: "user", content: `${userContent}${steer}` });
+    this.turnMood = "calm";
     this.turnSentences = [];
     this.turnInterrupted = false;
     const signal = this.turnAbort.signal;
@@ -497,8 +508,11 @@ export class CallSession {
       turns: this.turns,
       signal,
       sessionId: this.opts.callId,
-      onSentence: (s) => {
+      onSentence: (raw) => {
         if (capped) return;
+        const { mood, text: s } = splitMood(raw);
+        if (mood) this.turnMood = mood;
+        if (!s) return;
         queued.push(s);
         const chars = queued.join(" ").length;
         if (queued.length >= models.conversation.maxSentencesPerReply || chars >= models.conversation.maxCharsPerReply) {
@@ -509,7 +523,7 @@ export class CallSession {
         chain = chain.then(async () => {
           if (this.ended || this.turnInterrupted) return;
           this.state = "speaking";
-          if (await this.say(s, { onFirstAudio: markFirstAudio })) spoken.push(s);
+          if (await this.say(s, { onFirstAudio: markFirstAudio, mood: this.turnMood })) spoken.push(s);
         });
       },
     });
@@ -528,7 +542,7 @@ export class CallSession {
     if (this.photoAskPending && !this.gentle) {
       this.photoAskPending = false;
       this.photoAsked = true;
-      if (await this.say(this.lines.askPhoto)) spoken.push(this.lines.askPhoto);
+      if (await this.say(this.lines.askPhoto, { mood: "scold" })) spoken.push(this.lines.askPhoto);
       this.opts.transport.json({ t: "ask_photo" });
     }
     if (this.turnInterrupted || this.ended) return;
@@ -538,7 +552,8 @@ export class CallSession {
 
   private rememberMummy(sentences: string[], interrupted = false): void {
     const text = sentences.join(" ").trim();
-    this.turns.push({ role: "assistant", content: interrupted ? `${text}${text ? " " : ""}(interrupted)` : text });
+    const tagged = text ? `[${this.turnMood}] ${text}` : text;
+    this.turns.push({ role: "assistant", content: interrupted ? `${tagged}${tagged ? " " : ""}(interrupted)` : tagged });
     if (text) this.transcript.push({ who: "mummy", text });
     this.saveSnapshot();
   }
@@ -565,7 +580,7 @@ export class CallSession {
    * Sends one sentence: hard-limit check, caption, then audio. Returns false if
    * it was blocked. Falls back to captions only if the voice fails.
    */
-  private async say(raw: string, opts: { onFirstAudio?: () => void; interruptible?: boolean } = {}): Promise<boolean> {
+  private async say(raw: string, opts: { onFirstAudio?: () => void; interruptible?: boolean; mood?: Mood } = {}): Promise<boolean> {
     if (this.ended) return false;
     const text = this.opts.language.id === "en" ? await toLatinIfNeeded(raw) : raw;
     const broken = hardLimitBroken(text);
@@ -579,6 +594,10 @@ export class CallSession {
     this.opts.transport.json({ t: "speak_start", text, sampleRate, interruptible: opts.interruptible ?? true });
     if (!this.speaker || this.voiceFailed) return true;
     this.usage.ttsChars += text.length;
+    // Her mood for this line: her own clip (cloned) or pitch and loudness (stock). Gentle mode is always calm.
+    const mood = this.gentle ? "calm" : (opts.mood ?? "calm");
+    this.speaker.setMood?.(mood);
+    if (opts.mood) this.moodCounts[mood] += 1;
     let first = true;
     try {
       await this.speaker.speak(text, (pcm) => {
@@ -679,6 +698,7 @@ export class CallSession {
       photoChecked: this.photosChecked > 0,
       dodged: callWasDodge(this.answers, flags),
       result: callResult(this.answers, flags),
+      moods: this.moodCounts,
       blockedSentences: this.blockedSentences,
       transcript: [...this.transcript],
     });

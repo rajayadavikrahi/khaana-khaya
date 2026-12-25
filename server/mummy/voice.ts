@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { SarvamAI } from "sarvamai";
 import { limits } from "../../config/limits";
 import { pricingInr } from "../../config/pricing";
+import { bestWindow } from "../audio/best-window";
 import { pcm16ToWav } from "../audio/wav";
 import { openBytes, open, seal, sealBytes } from "../crypto/seal";
 import { db, schema } from "../db/client";
@@ -24,8 +25,14 @@ export function adviceFor(f: SarvamFailure): VoiceAdvice {
   return "try_again";
 }
 
-/** Consent recording first, then her natural lines, trimmed to the clip limit. */
+/**
+ * Her voice sample. When she talked naturally for long enough, the cleanest
+ * ~14 s of that talk (better than reading). Otherwise consent first, then her
+ * lines, trimmed to the clip limit.
+ */
 export function buildSample(consentPcm: Uint8Array, linesPcm: Uint8Array): Uint8Array {
+  const naturalSeconds = linesPcm.byteLength / (16_000 * 2);
+  if (naturalSeconds >= limits.voiceSample.maxSeconds + 4) return new Uint8Array(bestWindow(linesPcm, limits.voiceSample.maxSeconds - 1).pcm);
   const gap = new Uint8Array(16_000 * 2 * 0.3);
   const all = Buffer.concat([consentPcm, gap, linesPcm]);
   const max = 16_000 * 2 * limits.voiceSample.maxSeconds;
@@ -63,6 +70,11 @@ export function voiceSourceFor(row: Pick<MummyRow, "voiceKind" | "status" | "sar
 export async function previewVoice(row: MummyRow, text: string, cloneCode: string): Promise<{ wav: Uint8Array; costInr: number }> {
   const source = voiceSourceFor({ ...row, status: "active" });
   if (!source) throw new Error("No voice to preview");
+  return speakWith(source, text, cloneCode);
+}
+
+/** One line in a given voice (her saved voice or one of her mood clips), as WAV. Nothing is stored. */
+export async function speakWith(source: VoiceSource, text: string, cloneCode: string): Promise<{ wav: Uint8Array; costInr: number }> {
   if (!isCloneLanguageCode(cloneCode)) throw new Error("Unsupported language");
   const res = await sarvam().voiceCloning.convert(
     {
@@ -91,6 +103,8 @@ export async function deleteMummyVoice(row: MummyRow): Promise<{ sarvamConfirmed
       if (!sarvamConfirmed) throw err;
     }
   }
+  // Her mood clips are her voice too.
+  await db().delete(schema.mummyMood).where(eq(schema.mummyMood.mummyId, row.id));
   await db()
     .update(schema.mummy)
     .set({

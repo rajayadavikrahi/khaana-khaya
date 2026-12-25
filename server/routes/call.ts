@@ -15,7 +15,8 @@ import type { ReminderKind } from "../call/prompts";
 import { CallSession, loadSnapshot, type CallSnapshot, type OpenedVoice } from "../call/session";
 import { sessionUser } from "../auth";
 import { retrySoon } from "../reminders/engine";
-import { open, openJson } from "../crypto/seal";
+import { open, openBytes, openJson } from "../crypto/seal";
+import type { Mood } from "../../config/voices";
 import { styleForPrompt, styleSchema } from "../mummy/style";
 import { db, schema } from "../db/client";
 import { optionalEnv } from "../env";
@@ -28,7 +29,7 @@ import { logError } from "../ledger";
 import { notesForPrompt, notesSchema } from "../mummy/notes";
 import { voiceSourceFor } from "../mummy/voice";
 import { istDate, redis } from "../redis";
-import { isCloneLanguageCode, openClonedVoiceStream } from "../sarvam/cloned-voice";
+import { isCloneLanguageCode, openClonedVoiceStream, type VoiceSource } from "../sarvam/cloned-voice";
 import { openStockVoiceStream } from "../sarvam/stock-voice";
 
 type Vars = { Variables: { ticket: TicketPayload; language: LanguageConfig; releaseSlot: () => Promise<void> } };
@@ -194,11 +195,17 @@ async function userContext(userId: string, reminderId: string | null, lang: Lang
     }
   }
   const source = m ? voiceSourceFor(m) : null;
+  // Her mood clips become the voice for that mood. Only loaded when her voice is on.
+  const moodSources: Partial<Record<Mood, VoiceSource>> = {};
+  if (m && source) {
+    const rows = await db().select({ mood: schema.mummyMood.mood, clip: schema.mummyMood.clipSealed }).from(schema.mummyMood).where(eq(schema.mummyMood.mummyId, m.id));
+    for (const r of rows) moodSources[r.mood] = { kind: "ref_audio", base64: Buffer.from(openBytes(r.clip)).toString("base64") };
+  }
   const cloneCode = lang.cloneCode;
   const openVoice = async (): Promise<OpenedVoice> => {
     if (!source || !isCloneLanguageCode(cloneCode)) return stock();
     try {
-      return { speaker: await openClonedVoiceStream({ source, languageCode: cloneCode, ...(pace ? { pace } : {}) }), kind: "cloned" };
+      return { speaker: await openClonedVoiceStream({ source, languageCode: cloneCode, moodSources, ...(pace ? { pace } : {}) }), kind: "cloned" };
     } catch (err) {
       await logError("cloned_voice", err instanceof Error ? err.message : String(err));
       const fallback = await stock();
@@ -295,7 +302,7 @@ callRoutes.get(
               onEnd: (summary) => {
                 // One line per call: numbers only, no transcript or personal data.
                 console.log(
-                  `[call] ${JSON.stringify({ mode: summary.mode, lang: summary.language, voice: summary.voiceKind, end: summary.endReason, s: summary.durationSeconds, turns: summary.userTurns, latencyMs: summary.replyLatenciesMs, median: summary.medianReplyLatencyMs, inr: summary.costInr, blocked: summary.blockedSentences })}`,
+                  `[call] ${JSON.stringify({ mode: summary.mode, lang: summary.language, voice: summary.voiceKind, end: summary.endReason, s: summary.durationSeconds, turns: summary.userTurns, latencyMs: summary.replyLatenciesMs, median: summary.medianReplyLatencyMs, inr: summary.costInr, blocked: summary.blockedSentences, moods: summary.moods })}`,
                 );
                 void recordCallEnd(summary).finally(() => void releaseSlot());
               },

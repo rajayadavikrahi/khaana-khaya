@@ -7,6 +7,15 @@ const perDay = {
   clone: 6,
   preview: 15,
   notesChunk: 20,
+  /** Her mood clips: three moods, a few re-records each. */
+  mood: 12,
+  moodPreview: 12,
+  /** New lines from her page, any day. */
+  linesAdd: 10,
+  /** Missed-call voice notes per child per day. */
+  voiceNote: 6,
+  /** "Did that sound like Mummy?" */
+  rating: 20,
   notesExtract: 8,
   photo: 10,
   testCall: 5,

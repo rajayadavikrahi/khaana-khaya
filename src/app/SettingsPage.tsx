@@ -18,6 +18,7 @@ export function SettingsPage() {
     addressAs: p?.addressAs ?? ("neutral" as "son" | "daughter" | "neutral"),
     language: p?.language ?? "hi",
     dodgeAlertAgreed: p?.dodgeAlertAgreed ?? false,
+    shareSummary: p?.shareSummary ?? false,
     userPhone: p?.userPhone ?? "",
     mummyPhone: p?.mummyPhone ?? "",
   });
@@ -98,6 +99,13 @@ export function SettingsPage() {
           <span>
             Dodge rule: after {limits.dodges.perDayBeforeAlert} dodges in a day, the real Mummy gets one line. Never a transcript.
             <span className="block text-small text-fg-muted">Works only if she agreed too, on her page.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" checked={form.shareSummary} onChange={(e) => setForm({ ...form, shareSummary: e.target.checked })} className="mt-1 size-5 accent-[#ff6600]" />
+          <span>
+            Let Mummy see my week on her page
+            <span className="block text-small text-fg-muted">Only counts: calls answered, meals eaten, glasses of water, dodges. Never what you said.</span>
           </span>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -5,7 +5,8 @@ import { fill, mummyCopy, type MummyLang } from "../../config/mummy-copy";
 import { BrandMark } from "../components/BrandMark";
 import { api, bytesToBase64 } from "../lib/api";
 import { subscribeToPush } from "../lib/push";
-import { useRecorder } from "./useRecorder";
+import { MoodStep, ManageExtras } from "./MummyExtras";
+import { Big, Listen, RecordPanel } from "./ui";
 
 const notesSchema = z.object({
   nickname: z.string().nullable(),
@@ -29,6 +30,9 @@ const styleSchema = z.object({
   sentenceWords: z.number(),
   englishShare: z.number(),
   expressive: z.boolean(),
+  phraseRate: z.enum(["rarely", "sometimes", "often"]).default("sometimes"),
+  dialect: z.string().default("standard"),
+  dialectWords: z.array(z.string()).default([]),
 });
 type Style = z.infer<typeof styleSchema>;
 
@@ -42,11 +46,13 @@ const stateSchema = z.object({
   notes: notesSchema.nullable(),
   notesConfirmed: z.boolean(),
   dodgeAlertAgreed: z.boolean(),
+  moods: z.array(z.string()).default([]),
+  phrases: z.array(z.string()).default([]),
 });
 type MState = z.infer<typeof stateSchema>;
 const ok = z.object({ ok: z.literal(true) }).loose();
 
-type Step = "lang" | "intro" | "consent" | "lines" | "making" | "preview" | "notes" | "notesConfirm" | "dodge" | "manage";
+type Step = "lang" | "intro" | "consent" | "lines" | "making" | "preview" | "moods" | "notes" | "notesConfirm" | "dodge" | "manage";
 
 const adviceKey = {
   too_quiet: "tooQuiet",
@@ -66,76 +72,6 @@ function adviceText(lang: MummyLang, advice: string): string {
     not_clear: { hi: c.consentNo, en: c.consentNo },
   };
   return extra[advice]?.[lang] ?? (lang === "hi" ? "कुछ गड़बड़ हुई। फिर कोशिश कीजिए।" : "Something went wrong. Please try again.");
-}
-
-function Big({ children, onClick, tone = "haldi", disabled }: { children: ReactNode; onClick: () => void; tone?: "haldi" | "line"; disabled?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`btn ${tone === "haldi" ? "btn-haldi" : "btn-line"} min-h-16 w-full text-xl disabled:opacity-50`}>
-      {children}
-    </button>
-  );
-}
-
-function Listen({ lang, prompt }: { lang: MummyLang; prompt: string }) {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  return (
-    <button
-      type="button"
-      className="inline-flex min-h-12 items-center gap-2 border border-line-strong px-4 text-lg"
-      onClick={() => {
-        audio.current?.pause();
-        audio.current = new Audio(`/voice/${lang}/${prompt}.mp3`);
-        void audio.current.play().catch(() => undefined);
-      }}
-    >
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4Z" />
-      </svg>
-      {mummyCopy[lang].listen}
-    </button>
-  );
-}
-
-function Level({ level, seconds, max }: { level: number; seconds: number; max: number }) {
-  return (
-    <div className="mt-4" aria-hidden="true">
-      <div className="h-4 w-full border border-line-strong">
-        <div className={`h-full ${level > 0.95 ? "bg-mirchi" : "bg-haldi"}`} style={{ width: `${Math.round(level * 100)}%` }} />
-      </div>
-      <p className="mt-1 font-mono text-sm tabular-nums text-fg-muted">
-        {Math.floor(seconds)}s / {max}s
-      </p>
-    </div>
-  );
-}
-
-function RecordPanel(props: { lang: MummyLang; maxSeconds: number; onDone: (pcm: Uint8Array) => void; busy: boolean; chunkSeconds?: number; onChunk?: (pcm: Uint8Array) => void }) {
-  const c = mummyCopy[props.lang];
-  const rec = useRecorder({
-    maxSeconds: props.maxSeconds,
-    onDone: props.onDone,
-    ...(props.chunkSeconds ? { chunkSeconds: props.chunkSeconds } : {}),
-    ...(props.onChunk ? { onChunk: props.onChunk } : {}),
-  });
-  return (
-    <div className="mt-6">
-      {rec.state.recording ? (
-        <Big onClick={() => void rec.stop()}>
-          <span aria-hidden="true" className="size-3 rounded-full bg-mirchi motion-safe:animate-pulse" /> {c.stop}
-        </Big>
-      ) : (
-        <Big onClick={() => void rec.start()} disabled={props.busy}>
-          {props.busy ? c.checking : c.record}
-        </Big>
-      )}
-      {rec.state.recording && <Level level={rec.state.level} seconds={rec.state.seconds} max={props.maxSeconds} />}
-      {rec.state.error && (
-        <p role="alert" className="mt-3 text-lg">
-          {rec.state.error === "mic_blocked" ? c.micBlocked : "This browser can't record. Please try Chrome."}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function MummySetup() {
@@ -427,9 +363,11 @@ export function MummySetup() {
           <div className="mt-3">
             <Listen lang={lang} prompt="lines" />
           </div>
-          <RecordPanel lang={lang} maxSeconds={14} busy={busy} onDone={(pcm) => void sendLines(pcm)} />
+          <RecordPanel lang={lang} maxSeconds={60} busy={busy} onDone={(pcm) => void sendLines(pcm)} />
         </div>
       )}
+
+      {step === "moods" && <MoodStep base={base} lang={lang} moods={s.moods} onChange={load} onNext={() => setStep("notes")} />}
 
       {step === "making" && (
         <p className="text-2xl" role="status">
@@ -444,7 +382,7 @@ export function MummySetup() {
             <Big onClick={() => void playPreview()} disabled={busy}>
               {busy ? "…" : c.previewPlay}
             </Big>
-            <Big tone="line" onClick={() => setStep(s.notesConfirmed ? "manage" : "notes")}>
+            <Big tone="line" onClick={() => setStep(s.notesConfirmed ? "manage" : "moods")}>
               {c.previewYes}
             </Big>
             <button type="button" className="min-h-12 text-lg underline underline-offset-4" onClick={() => setStep("lines")}>
@@ -597,6 +535,7 @@ export function MummySetup() {
               {c.notesRedo}
             </Big>
           </div>
+          <ManageExtras base={base} lang={lang} child={child} moods={s.moods} phrases={s.phrases} cloned={s.voiceKind === "cloned"} onChange={load} />
           {confirmDelete && (
             <div role="alertdialog" aria-labelledby="del-title" aria-describedby="del-help" className="mt-8 border-2 border-fg p-5">
               <h2 id="del-title" className="text-2xl">

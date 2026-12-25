@@ -1,5 +1,6 @@
 import type { SarvamAI } from "sarvamai";
 import { models } from "../../config/models";
+import { moodProsody, voiceCapabilities, type Mood } from "../../config/voices";
 import { sarvam, sarvamKey } from "./client";
 import { describeSarvamError, isTierLimit, type SarvamFailure } from "./errors";
 import { fault } from "../faults";
@@ -68,6 +69,8 @@ export async function openClonedVoiceStream(opts: {
   speakTimeoutMs?: number;
   /** Her speaking speed, learned from her recordings (0.85 to 1.25). */
   pace?: number;
+  /** Her own clip for each mood; a mood without a clip keeps the main voice. */
+  moodSources?: Partial<Record<Mood, VoiceSource>>;
 }): Promise<Speaker> {
   if (fault("cloned_voice") || fault("all_voices")) throw new Error("fault: cloned voice down");
   const t0 = performance.now();
@@ -79,17 +82,32 @@ export async function openClonedVoiceStream(opts: {
     connectionTimeoutInSeconds: cfg.connectTimeoutSeconds,
   });
   await socket.waitForOpen();
-  socket.configure({
-    type: "config",
-    data: {
-      target_language_code: opts.languageCode,
-      ...(opts.source.kind === "saved" ? { voice_id: opts.source.voiceId } : { ref_audio: opts.source.base64 }),
-      output_audio_codec: cfg.encoding,
-      speech_sample_rate: cfg.outputSampleRate,
-      ...(opts.pace ? { pace: Math.min(1.25, Math.max(0.85, opts.pace)) } : {}),
-    },
-  });
-  return makeSpeaker({
+  const basePace = opts.pace ?? 1;
+  const configure = (source: VoiceSource, mood: Mood) =>
+    socket.configure({
+      type: "config",
+      data: {
+        target_language_code: opts.languageCode,
+        ...(source.kind === "saved" ? { voice_id: source.voiceId } : { ref_audio: source.base64 }),
+        output_audio_codec: cfg.encoding,
+        speech_sample_rate: cfg.outputSampleRate,
+        ...(voiceCapabilities.cloned.pace ? { pace: Math.min(1.35, Math.max(0.8, basePace * moodProsody[mood].pace)) } : {}),
+      },
+    });
+  configure(opts.source, "calm");
+  // Measured: switching the clip mid-stream works and adds ~150 ms to that line's first audio.
+  let current: { source: VoiceSource; mood: Mood } = { source: opts.source, mood: "calm" };
+  const setMood = (mood: Mood) => {
+    const source = (voiceCapabilities.cloned.moodClips ? opts.moodSources?.[mood] : undefined) ?? opts.source;
+    if (source === current.source && mood === current.mood) return;
+    if (source === current.source && moodProsody[mood].pace === moodProsody[current.mood].pace) {
+      current = { source, mood };
+      return;
+    }
+    configure(source, mood);
+    current = { source, mood };
+  };
+  const speaker = makeSpeaker({
     socket,
     sendLine: (text) => {
       socket.convert({ type: "text", data: { text } });
@@ -99,4 +117,5 @@ export async function openClonedVoiceStream(opts: {
     openMs: performance.now() - t0,
     ...(opts.speakTimeoutMs === undefined ? {} : { speakTimeoutMs: opts.speakTimeoutMs }),
   });
+  return { ...speaker, setMood };
 }

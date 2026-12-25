@@ -96,6 +96,7 @@ const settingsBody = z.object({
   dodgeAlertAgreed: z.boolean(),
   userPhone: phone,
   mummyPhone: phone,
+  shareSummary: z.boolean().optional(),
 });
 
 accountRoutes.put("/settings", async (c) => {
@@ -110,6 +111,7 @@ accountRoutes.put("/settings", async (c) => {
       addressAs: body.data.addressAs,
       language: body.data.language,
       dodgeAlertAgreed: body.data.dodgeAlertAgreed,
+      ...(body.data.shareSummary === undefined ? {} : { shareSummary: body.data.shareSummary }),
       userPhoneSealed: body.data.userPhone ? seal(body.data.userPhone) : null,
       mummyPhoneSealed: body.data.mummyPhone ? seal(body.data.mummyPhone) : null,
       updatedAt: new Date(),

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { Connecting, EndedCall, HangUpIcon, LiveCall, PhoneFrame, PhoneIcon, RoundButton } from "../call/CallUI";
+import { RateCall } from "../call/RateCall";
 import { useCall } from "../call/useCall";
 import { useRingtone } from "../call/useRingtone";
 import { BrandMark } from "../components/BrandMark";
@@ -77,7 +78,9 @@ export function CallPage() {
             onAgain={() => void navigate("/app")}
             againLabel="Back to home"
             extra={
-              today && today.dodges >= today.dodgeLimit ? (
+              <>
+                {state.callId && state.elapsed >= 10 && !state.gentle && <RateCall callId={state.callId} />}
+                {today && today.dodges >= today.dodgeLimit ? (
                 <div className="mt-6 border border-[#3d4148] p-4 text-left">
                   <p>
                     That's {today.dodges} dodges today.{today.mummyAlerted ? " The real Mummy has been told." : ""}
@@ -92,7 +95,8 @@ export function CallPage() {
                     </Link>
                   )}
                 </div>
-              ) : null
+              ) : null}
+              </>
             }
           />
         )}

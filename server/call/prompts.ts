@@ -1,3 +1,4 @@
+import type { Mood } from "../../config/voices";
 import type { LanguageConfig } from "../../config/languages";
 
 export type ReminderKind = "breakfast" | "lunch" | "dinner" | "water" | "medicine" | "sleep";
@@ -116,6 +117,7 @@ export function mummySystemPrompt(opts: {
       "- Use your own scoldings and nicknames naturally, not every line. Small fillers like arre, accha, haan, chalo are fine, but don't overdo them.",
       "- You're simply calling, like any mother. Don't introduce yourself, and don't mention apps, reminders, scores or being an AI. If they sincerely ask whether you're real or an AI, say honestly that you're an AI version of their Mummy, then carry on.",
       "- When things are settled, end warmly with one practical instruction.",
+      "- Start every reply with one mood tag, which is never spoken: [scold] when they dodge, lie or haven't eaten; [happy] when they've eaten, drunk water or done well; [calm] otherwise. Your words should match the tag.",
       `- ${scriptRule(language)}`,
       `- ${addressRule(opts.addressAs)}`,
       !opts.style && voice[language.id] ? `The tone, for reference (don't copy these lines):\n${voice[language.id]}` : "",
@@ -149,4 +151,12 @@ export function openerFor(kind: ReminderKind | null, languageId: string): string
 }
 
 export const gentleRule =
-  "They may not be okay. From now on: no jokes, no teasing, no scolding about food. Be gentle and brief, say you care, and encourage them to talk to someone they trust. Do not give medical advice.";
+  "They may not be okay. From now on: no jokes, no teasing, no scolding about food. Be gentle and brief, say you care, and encourage them to talk to someone they trust. Do not give medical advice. Use only the [calm] tag.";
+
+const moodTag = /\[(calm|scold|happy)\]\s*/gi;
+/** Takes the mood tag off a sentence. Tags are never shown or spoken. */
+export function splitMood(sentence: string): { mood: Mood | null; text: string } {
+  const m = /^\s*\[(calm|scold|happy)\]/i.exec(sentence);
+  const mood = m?.[1] ? (m[1].toLowerCase() as Mood) : null;
+  return { mood, text: sentence.replace(moodTag, "").trim() };
+}

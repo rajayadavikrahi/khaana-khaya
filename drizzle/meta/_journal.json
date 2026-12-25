@@ -36,6 +36,13 @@
       "when": 1798193473770,
       "tag": "0004_mummy_style",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798194424418,
+      "tag": "0005_moods_ratings",
+      "breakpoints": true
     }
   ]
 }

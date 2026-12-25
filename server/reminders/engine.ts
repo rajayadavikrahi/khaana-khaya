@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { Client, Receiver } from "@upstash/qstash";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/client";
 import { env, optionalEnv } from "../env";
@@ -16,7 +17,16 @@ import { localParts, nextRun, inQuietHours, snoozeUntil } from "./schedule";
  */
 export const firePath = "/api/qstash/reminder";
 
-export const fireBody = z.object({ reminderId: z.string().max(64), runAt: z.iso.datetime(), snooze: z.boolean().optional() });
+export const fireBody = z.object({
+  reminderId: z.string().max(64),
+  runAt: z.iso.datetime(),
+  snooze: z.boolean().optional(),
+  /** A follow-up a few minutes after a ring: was it answered? If not, Mummy leaves a voice note. */
+  missedCheck: z.iso.datetime().optional(),
+});
+
+/** How long after a ring we decide it was missed. The ring itself expires after 3 minutes. */
+export const missedAfterMinutes = 6;
 export type FireBody = z.infer<typeof fireBody>;
 
 type ReminderRow = typeof schema.reminder.$inferSelect;
@@ -111,12 +121,13 @@ const titles: Record<ReminderRow["kind"], { en: string; hi: string }> = {
   sleep: { en: "Phone neeche. Sone ka time.", hi: "Phone नीचे रखो, सोने का time." },
 };
 
-export type FireOutcome = "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled";
+export type FireOutcome = "rang" | "no_devices" | "stale" | "duplicate" | "quiet" | "disabled" | "answered" | "missed" | "missed_note";
 
 /** Handles one delivered occurrence (or a Later). Rings at most once per occurrence. */
 export async function fire(body: FireBody): Promise<FireOutcome> {
   const [r] = await db().select().from(schema.reminder).where(eq(schema.reminder.id, body.reminderId)).limit(1);
   if (!r || !r.enabled) return "disabled";
+  if (body.missedCheck) return checkMissed(r, new Date(body.missedCheck));
   // An old message for a time that was since changed must not ring.
   if (!body.snooze && r.nextRunAt?.toISOString() !== body.runAt) return "stale";
   const once = await redis().set(`fired:${r.id}:${body.runAt}`, 1, { nx: true, ex: 2 * 86_400 });
@@ -143,7 +154,38 @@ export async function fire(body: FireBody): Promise<FireOutcome> {
     // A call that is 3 minutes late is a missed call.
     180,
   );
+  if (sent > 0) {
+    const rangAt = new Date();
+    const at = new Date(rangAt.getTime() + missedAfterMinutes * 60_000);
+    try {
+      await publish({ reminderId: r.id, runAt: body.runAt, missedCheck: rangAt.toISOString() }, at, `${r.id}-missed-${rangAt.getTime()}`);
+    } catch (err) {
+      await logError("qstash_publish", err instanceof Error ? err.message : String(err));
+    }
+  }
   return sent > 0 ? "rang" : "no_devices";
+}
+
+/**
+ * A few minutes after a ring: if no call started, it was missed. We log it
+ * (so Calls shows "Missed") and tell the child Mummy left a voice note. The
+ * note is written and spoken only when they open it.
+ */
+export async function checkMissed(r: typeof schema.reminder.$inferSelect, rangAt: Date): Promise<FireOutcome> {
+  const once = await redis().set(`missed:${r.id}:${rangAt.toISOString()}`, 1, { nx: true, ex: 2 * 86_400 });
+  if (once !== "OK") return "duplicate";
+  const [answered] = await db()
+    .select({ id: schema.call.id })
+    .from(schema.call)
+    .where(and(eq(schema.call.userId, r.userId), gte(schema.call.startedAt, new Date(rangAt.getTime() - 30_000))))
+    .limit(1);
+  if (answered) return "answered";
+  const p = await profileFor(r.userId);
+  const id = randomUUID();
+  await db().insert(schema.call).values({ id, userId: r.userId, mode: "scheduled", reminderKind: r.kind, language: p?.language ?? "hi", voiceKind: "stock", startedAt: rangAt, endedAt: rangAt, durationSeconds: 0, endReason: "no_answer" });
+  const lang = p?.language === "en" ? "en" : "hi";
+  const sent = await pushToUser(r.userId, { kind: "note", title: lang === "en" ? "Mummy left you a voice note" : "मम्मी ने voice note छोड़ा है", body: lang === "en" ? "You missed her call. Tap to listen." : "आपने call नहीं उठाया। सुनने के लिए tap करें।", url: `/app/note/${id}`, tag: `kk-note-${id}` }, 6 * 3600);
+  return sent > 0 ? "missed_note" : "missed";
 }
 
 /** "Later": ring again in 10 minutes (at most twice a day per reminder). */

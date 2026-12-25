@@ -3,7 +3,7 @@ import { db, schema } from "./db/client";
 import { addCredits } from "./guard/credits";
 import { istDate } from "./redis";
 
-export type SpendKind = "call" | "demo" | "bahana" | "consent" | "clone" | "preview" | "notes" | "photo" | "sunday" | "prompts";
+export type SpendKind = "call" | "demo" | "bahana" | "consent" | "clone" | "preview" | "notes" | "photo" | "sunday" | "prompts" | "voice_note";
 
 /** Records real spend in the Postgres ledger and the fast Redis daily total. Never throws. */
 export async function spend(kind: SpendKind, costInr: number, usage: Record<string, number> = {}, userId: string | null = null): Promise<void> {

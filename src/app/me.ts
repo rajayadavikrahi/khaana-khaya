@@ -12,6 +12,7 @@ export const meSchema = z.object({
       quietStart: z.string(),
       quietEnd: z.string(),
       dodgeAlertAgreed: z.boolean(),
+      shareSummary: z.boolean().default(false),
       userPhone: z.string().nullable(),
       mummyPhone: z.string().nullable(),
     })

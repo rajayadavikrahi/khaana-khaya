@@ -77,6 +77,8 @@ export const profile = pgTable("profile", {
   quietEnd: text("quiet_end").notNull().default("07:00"),
   /** The user agreed that Mummy is told after three dodges in a day. */
   dodgeAlertAgreed: boolean("dodge_alert_agreed").notNull().default(false),
+  /** The child lets Mummy see weekly counts (calls, meals, dodges) on her page. Never transcripts. */
+  shareSummary: boolean("share_summary").notNull().default(false),
   userPhoneSealed: text("user_phone_sealed"),
   mummyPhoneSealed: text("mummy_phone_sealed"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -174,6 +176,10 @@ export const call = pgTable(
     transcriptSealed: text("transcript_sealed"),
     transcriptDeleteAfter: timestamp("transcript_delete_after"),
     voiceFailed: boolean("voice_failed").notNull().default(false),
+    /** "Did that sound like Mummy?" 1 = yes, -1 = no. */
+    rating: integer("rating"),
+    /** Comma-separated: too_fast, too_slow, too_harsh, too_soft, not_her_words. */
+    ratingTags: text("rating_tags"),
   },
   (t) => [index("call_user_started_idx").on(t.userId, t.startedAt), index("call_transcript_delete_idx").on(t.transcriptDeleteAfter)],
 );
@@ -250,4 +256,17 @@ export const subscription = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("subscription_customer_idx").on(t.dodoCustomerId)],
+);
+
+/** Her mood clips: calm, scold, happy. Each one becomes that mood's voice on calls. AES-256-GCM. */
+export const mummyMood = pgTable(
+  "mummy_mood",
+  {
+    mummyId: text("mummy_id").notNull().references(() => mummy.id, { onDelete: "cascade" }),
+    mood: text("mood", { enum: ["calm", "scold", "happy"] }).notNull(),
+    clipSealed: text("clip_sealed").notNull(),
+    seconds: numeric("seconds").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.mummyId, t.mood] })],
 );

@@ -15,6 +15,7 @@ const router = createBrowserRouter([
       { path: "call", lazy: () => import("./app/CallPage").then((m) => ({ Component: m.CallPage })) },
       { path: "reminders", lazy: () => import("./app/RemindersPage").then((m) => ({ Component: m.RemindersPage })) },
       { path: "history", lazy: () => import("./app/HistoryPage").then((m) => ({ Component: m.HistoryPage })) },
+      { path: "note/:id", lazy: () => import("./app/NotePage").then((m) => ({ Component: m.NotePage })) },
       { path: "plan", lazy: () => import("./app/PlanPage").then((m) => ({ Component: m.PlanPage })) },
       { path: "settings", lazy: () => import("./app/SettingsPage").then((m) => ({ Component: m.SettingsPage })) },
       { path: "admin", lazy: () => import("./app/AdminPage").then((m) => ({ Component: m.AdminPage })) },

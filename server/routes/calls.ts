@@ -3,7 +3,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { limits } from "../../config/limits";
 import { dodgesToday } from "../call/finish";
-import { open, openJson } from "../crypto/seal";
+import { open, openJson, sealJson } from "../crypto/seal";
+import { allow } from "../guard/limits";
+import { neutralStyle, styleSchema, tuneStyle } from "../mummy/style";
 import { db, schema } from "../db/client";
 import { originAllowed } from "../guard/request";
 import { requireAdult, requireUser, type UserVars } from "../guard/session";
@@ -93,6 +95,33 @@ callsRoutes.get("/:id", async (c) => {
     transcript: t?.success ? t.data : [],
     transcriptDeleteAfter: row.transcriptDeleteAfter?.toISOString() ?? null,
   });
+});
+
+const ratingBody = z.object({
+  good: z.boolean(),
+  tags: z.array(z.enum(["too_fast", "too_slow", "too_harsh", "too_soft", "not_her_words", "more_her_words"])).max(6).default([]),
+});
+
+/** "Did that sound like Mummy?" Saves the answer and nudges her learned style. */
+callsRoutes.post("/:id/rating", async (c) => {
+  const body = ratingBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  const u = c.get("user");
+  const [row] = await db().select({ id: schema.call.id }).from(schema.call).where(and(eq(schema.call.id, c.req.param("id")), eq(schema.call.userId, u.id))).limit(1);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  if (!(await allow("rating", u.id))) return c.json({ error: "rate_limited", message: "Thanks, that's plenty for today." }, 429);
+  await db().update(schema.call).set({ rating: body.data.good ? 1 : -1, ratingTags: body.data.tags.join(",") || null }).where(eq(schema.call.id, row.id));
+  let changed: string[] = [];
+  if (body.data.tags.length) {
+    const [m] = await db().select({ id: schema.mummy.id, style: schema.mummy.styleSealed }).from(schema.mummy).where(eq(schema.mummy.userId, u.id)).limit(1);
+    if (m) {
+      const current = m.style ? styleSchema.safeParse(openJson(m.style)) : null;
+      const tuned = tuneStyle(current?.success ? current.data : neutralStyle, body.data.tags);
+      changed = tuned.changed;
+      if (changed.length) await db().update(schema.mummy).set({ styleSealed: sealJson(tuned.style), updatedAt: new Date() }).where(eq(schema.mummy.id, m.id));
+    }
+  }
+  return c.json({ ok: true, changed });
 });
 
 callsRoutes.delete("/:id", async (c) => {

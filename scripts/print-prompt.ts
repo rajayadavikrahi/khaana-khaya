@@ -6,7 +6,7 @@ import { styleForPrompt, type MummyStyle } from "../server/mummy/style";
 
 const hi = findLanguage("hi");
 if (!hi) throw new Error("no Hindi");
-const style: MummyStyle = { phrases: ["चल झूठे, photo भेज", "अरे पागल, पानी पी ले!"], interjections: ["अरे", "उफ़"], endearments: ["बेटा"], temper: "firm", pace: 1.05, pausesPerMinute: 18, sentenceWords: 7, englishShare: 0.05, expressive: true };
+const style: MummyStyle = { phrases: ["चल झूठे, photo भेज", "अरे पागल, पानी पी ले!"], interjections: ["अरे", "उफ़"], endearments: ["बेटा"], temper: "firm", pace: 1.05, pausesPerMinute: 18, sentenceWords: 7, englishShare: 0.05, expressive: true, phraseRate: "sometimes", dialect: "standard", dialectWords: [] };
 const prompt = mummySystemPrompt({
   language: hi,
   nickname: "चिंटू",

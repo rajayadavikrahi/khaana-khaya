@@ -84,6 +84,28 @@ try {
   const conf = await post(`${token}/notes/confirm`, { notes: exj.notes, style: exj.style ?? null });
   check(conf.status === 200, "notes and style confirmed");
 
+  // Mood clips: her scolding voice becomes the voice for scolding lines.
+  const angry = await say("फिर से नहीं खाया? झूठ मत बोलो मुझसे, अभी के अभी plate की photo भेजो, समझे? बहुत हो गया अब!");
+  const mood = await post(`${token}/mood`, { mood: "scold", pcm: angry });
+  check(mood.status === 200, "scolding clip saved", mood.json);
+  const mp = await fetch(`${base}/api/m/${token}/mood-preview`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ mood: "scold" }) });
+  const mpBytes = (await mp.arrayBuffer()).byteLength;
+  check(mp.status === 200 && mpBytes > 10_000, "scolding preview in her mood voice", { bytes: mpBytes });
+  const moodState = await fetch(`${base}/api/m/${token}/state`).then((r) => r.json() as Promise<{ moods: string[] }>);
+  check(moodState.moods.includes("scold"), "state lists her moods", moodState.moods);
+
+  // New lines any time, from a short voice note.
+  const note = await say("दिवाली पे घर आ जाना बेटा। और सुनो, रात को जल्दी सो जाना।");
+  const heard = await post(`${token}/lines/listen`, { pcm: note });
+  const newLines = (heard.json as { lines?: string[] }).lines ?? [];
+  check(heard.status === 200 && newLines.length > 0, "new lines heard, word for word", newLines);
+  const saved = await post(`${token}/lines/save`, { lines: newLines });
+  check(saved.status === 200 && ((saved.json as { phrases?: string[] }).phrases ?? []).includes(newLines[0] ?? "-"), "new lines saved first", saved.json);
+
+  // Her weekly summary stays private until the child shares it.
+  const sum = await fetch(`${base}/api/m/${token}/summary`).then((r) => r.json() as Promise<{ shared: boolean }>);
+  check(sum.shared === false, "summary hidden until the child shares it");
+
   const dodge = await post(`${token}/dodge-alert`, { agree: true, subscription: null });
   check(dodge.status === 200, "dodge alert agreed");
 
@@ -94,6 +116,8 @@ try {
   check(del.status === 200 && (del.json as { sarvamConfirmed?: boolean }).sarvamConfirmed === true, "voice deleted, Sarvam confirms 404", del.json);
   const [after] = await db().select().from(schema.mummy).where(eq(schema.mummy.userId, userId));
   check(after?.sarvamVoiceIdSealed === null && after.voiceSampleSealed === null, "voice and sample gone from our database");
+  const moodsLeft = after ? await db().select().from(schema.mummyMood).where(eq(schema.mummyMood.mummyId, after.id)) : [];
+  check(moodsLeft.length === 0, "mood clips gone with her voice");
 
   const bad = await fetch(`${base}/api/m/not-a-real-token-xxxxxxxxxxxx/state`);
   check(bad.status === 404, "unknown link is refused");

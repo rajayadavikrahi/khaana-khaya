@@ -1,3 +1,4 @@
+import type { Mood } from "../../config/voices";
 import type { SarvamAI } from "sarvamai";
 
 /**
@@ -22,6 +23,8 @@ export type Speaker = {
   readonly sampleRate: number;
   /** From connect() to the socket being open and configured. */
   readonly openMs: number;
+  /** Changes how the next line sounds (her mood clip, pitch, loudness, pace). Call between lines only. */
+  setMood?: (mood: Mood) => void;
 };
 
 type VoiceMessage = SarvamAI.AudioOutput | SarvamAI.EventResponse | SarvamAI.ErrorResponse;

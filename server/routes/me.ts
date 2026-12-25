@@ -43,6 +43,7 @@ meRoutes.get("/", async (c) => {
       quietStart: profile.quietStart,
       quietEnd: profile.quietEnd,
       dodgeAlertAgreed: profile.dodgeAlertAgreed,
+      shareSummary: profile.shareSummary,
       userPhone: profile.userPhoneSealed ? open(profile.userPhoneSealed) : null,
       mummyPhone: profile.mummyPhoneSealed ? open(profile.mummyPhoneSealed) : null,
     },

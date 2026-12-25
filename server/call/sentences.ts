@@ -6,14 +6,20 @@
 const body = String.raw`(?:[^।!?.\n]|\.(?!\s|$))*?`;
 const boundary = new RegExp(String.raw`(?:${body}[।!?]+|${body}\.(?=\s|$)|[^\n]*\n)`, "uy");
 
-/** Remove things a voice should not read: markdown, emoji, stage directions. */
+/**
+ * Remove things a voice should not read: markdown, emoji, stage directions.
+ * A leading mood tag ([calm], [scold], [happy]) is kept for the session, which
+ * strips it before anything is shown or spoken.
+ */
 export function cleanForSpeech(text: string): string {
-  return text
+  const tag = /^\s*\[(calm|scold|happy)\]/i.exec(text)?.[0]?.trim() ?? "";
+  const cleaned = (tag ? text.replace(/^\s*\[(calm|scold|happy)\]/i, "") : text)
     .replace(/\*\*?|__?|`|#+\s?/g, "")
     .replace(/\([^)]*\)|\[[^\]]*\]/g, "")
     .replace(/\p{Extended_Pictographic}/gu, "")
     .replace(/\s+/g, " ")
     .trim();
+  return tag && cleaned ? `${tag} ${cleaned}` : cleaned;
 }
 
 /** Letters only, so Devanagari vowel signs and punctuation don't count. */

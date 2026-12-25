@@ -311,7 +311,7 @@ function Rice() {
 
 /* ---------------- Plans ---------------- */
 
-function Pricing() {
+function Pricing({ signedIn }: { signedIn: boolean }) {
   const [p, setP] = useState<Prices | null>(null);
   const [region, setRegion] = useState<"in" | "intl">("in");
   const [interval, setInterval_] = useState<"month" | "year">("year");
@@ -345,7 +345,7 @@ function Pricing() {
                   <p className="mt-1 text-h2 font-light tracking-[-0.03em]">{region === "in" ? "₹0" : "$0"}</p>
                   <p className="mt-2 text-fg-muted">{p.plans.free.callsPerDay} calls a day, her voice, the Bahana Meter. Enough to see if it works for you.</p>
                   <a href="/app" className="btn btn-line mt-auto self-start">
-                    Start free
+                    {signedIn ? "Open dashboard" : "Start free"}
                   </a>
                 </div>
               </div>
@@ -502,7 +502,7 @@ function Footer() {
   );
 }
 
-export function PixelSections({ onCall }: { onCall: () => void }) {
+export function PixelSections({ onCall, signedIn = false }: { onCall: () => void; signedIn?: boolean }) {
   return (
     <>
       <Rules />
@@ -510,7 +510,7 @@ export function PixelSections({ onCall }: { onCall: () => void }) {
       <Voice />
       <Languages />
       <Rice />
-      <Pricing />
+      <Pricing signedIn={signedIn} />
       <Faq />
       <Cta onCall={onCall} />
     </>

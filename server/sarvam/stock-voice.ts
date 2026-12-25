@@ -1,5 +1,6 @@
 import type { SarvamAI } from "sarvamai";
 import { models } from "../../config/models";
+import { moodProsody, voiceCapabilities, type Mood } from "../../config/voices";
 import { sarvam, sarvamKey } from "./client";
 import { fault } from "../faults";
 import { makeSpeaker, type Speaker } from "./speaker";
@@ -42,18 +43,32 @@ export async function openStockVoiceStream(opts: {
     reconnectAttempts: cfg.reconnectAttempts,
   });
   await socket.waitForOpen();
-  socket.configureConnection({
-    type: "config",
-    data: {
-      model: cfg.model,
-      language_code: opts.languageCode,
-      // The v4 catalog grows faster than the SDK's enum; Sarvam rejects unknown IDs with a clear error.
-      speaker: opts.speaker as StockSpeakerId,
-      output_audio_codec: "linear16",
-      speech_sample_rate: cfg.outputSampleRate,
-    },
-  });
-  return makeSpeaker({
+  const configure = (mood: Mood) => {
+    const m = moodProsody[mood];
+    const caps = voiceCapabilities.stock;
+    socket.configureConnection({
+      type: "config",
+      data: {
+        model: cfg.model,
+        language_code: opts.languageCode,
+        // The v4 catalog grows faster than the SDK's enum; Sarvam rejects unknown IDs with a clear error.
+        speaker: opts.speaker as StockSpeakerId,
+        output_audio_codec: "linear16",
+        speech_sample_rate: cfg.outputSampleRate,
+        ...(caps.pace ? { pace: m.pace } : {}),
+        ...(caps.pitch ? { pitch: m.pitch } : {}),
+        ...(caps.loudness ? { loudness: m.loudness } : {}),
+      },
+    });
+  };
+  configure("calm");
+  let current: Mood = "calm";
+  const setMood = (mood: Mood) => {
+    if (mood === current) return;
+    configure(mood);
+    current = mood;
+  };
+  const speaker = makeSpeaker({
     socket,
     sendLine: (text) => {
       socket.convert(text);
@@ -63,4 +78,5 @@ export async function openStockVoiceStream(opts: {
     openMs: performance.now() - t0,
     ...(opts.speakTimeoutMs === undefined ? {} : { speakTimeoutMs: opts.speakTimeoutMs }),
   });
+  return { ...speaker, setMood };
 }
