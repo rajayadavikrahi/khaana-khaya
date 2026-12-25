@@ -9,7 +9,7 @@ import { Redis } from "@upstash/redis";
 import { SarvamAIClient } from "sarvamai";
 import * as webpush from "web-push";
 import { z } from "zod";
-import { env, envProblems, optionalEnv, optionalEnvProblems, type EnvGroup, type GroupValues } from "../server/env";
+import { env, envGroups, envProblems, optionalEnv, optionalEnvProblems, type EnvGroup, type GroupValues } from "../server/env";
 
 const TIMEOUT_MS = 12_000;
 
@@ -41,7 +41,11 @@ async function check<G extends EnvGroup>(
     const problems = envProblems().filter((p) => names.includes(p.name));
     for (const p of problems) rows.push({ names: [p.name], ok: false, note: p.reason });
     const okNames = names.filter((n) => !problems.some((p) => p.name === n));
-    const waitingOn = problems.map((p) => p.name).join(", ");
+    const groupNames: readonly string[] = envGroups[group];
+    const waitingOn = envProblems()
+      .filter((p) => groupNames.includes(p.name))
+      .map((p) => p.name)
+      .join(", ");
     for (const n of okNames) rows.push({ names: [n], ok: false, note: `set · tested once ${waitingOn} is set` });
     return;
   }
