@@ -1,14 +1,15 @@
-import { useEffect, useState, type RefObject } from "react";
-import { Connecting, EndedCall, HangUpIcon, LiveCall, PhoneFrame, PhoneIcon, RoundButton } from "../call/CallUI";
-import { SampleCall } from "../call/SampleCall";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 import { useCall } from "../call/useCall";
-import { BrandMark } from "../components/BrandMark";
+import { Device } from "./phone/Device";
+import { IosScreen } from "./phone/IosScreen";
 
 /**
- * The hero phone. It rings; "Answer" starts a real 60-second demo call with a
- * stock AI voice, no login. Everything shown inside comes from the live call.
+ * The hero phone: a burgundy pro phone (Three.js once loaded) whose screen is a
+ * real 60-second demo call with a stock AI voice, no login.
  */
 type Lang = "hi" | "en";
+const REMIND_SECONDS = 30;
+const MISSED_AFTER_MS = 40_000;
 
 export function Phone({ answerRef, onMeter }: { answerRef?: RefObject<HTMLButtonElement | null>; onMeter?: (excuse: number | null) => void }) {
   const [lang, setLang] = useState<Lang>("hi");
@@ -17,76 +18,65 @@ export function Phone({ answerRef, onMeter }: { answerRef?: RefObject<HTMLButton
   useEffect(() => {
     if (excuse !== null) onMeter?.(excuse);
   }, [excuse, onMeter]);
-  const [declined, setDeclined] = useState(false);
-  const ringing = state.phase === "idle" && !declined;
+
+  const [missed, setMissed] = useState<"declined" | "remind" | null>(null);
+  const [remindAt, setRemindAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const ringing = state.phase === "idle" && !missed;
 
   // A real phone stops ringing. After 40 s it becomes a missed call.
   useEffect(() => {
     if (!ringing) return;
-    const t = setTimeout(() => setDeclined(true), 40_000);
+    const t = setTimeout(() => setMissed("declined"), MISSED_AFTER_MS);
     return () => clearTimeout(t);
   }, [ringing]);
 
+  // "Remind Me" really rings again after 30 seconds.
+  useEffect(() => {
+    if (remindAt === null) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= remindAt) {
+        setRemindAt(null);
+        setMissed(null);
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [remindAt]);
+
+  const ringAgain = useCallback(() => {
+    setRemindAt(null);
+    setMissed(null);
+  }, []);
+
   return (
-    <PhoneFrame ringing={ringing}>
-      {state.phase === "idle" &&
-        (declined ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a8adb5]">Missed call</p>
-            <p className="mt-3 text-[1.75rem] font-light">Mummy (AI)</p>
-            <p className="mt-2 max-w-[22ch] text-[#c9cdd2]">She will call again. She always does.</p>
-            <button type="button" onClick={() => setDeclined(false)} className="btn btn-primary mt-8">
-              Call her back
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-1 flex-col items-center text-center">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a8adb5]">Incoming call</p>
-            <div className="mt-8 rounded-full bg-[#e6e8eb] p-3">
-              <BrandMark size={72} />
-            </div>
-            <p className="mt-5 text-[2rem] font-light leading-tight tracking-[-0.02em]">Mummy (AI)</p>
-            <p className="mt-1 text-[0.9375rem] text-[#a8adb5]">Demo call with a stock AI voice</p>
-
-            <fieldset className="mt-7">
-              <legend className="sr-only">Language for the call</legend>
-              <div className="flex border border-[#3d4148]">
-                {(
-                  [
-                    ["hi", "हिन्दी"],
-                    ["en", "English"],
-                  ] as const
-                ).map(([id, name]) => (
-                  <label
-                    key={id}
-                    className={`cursor-pointer px-4 py-2 text-[0.9375rem] has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${
-                      lang === id ? "bg-[#f2f3f5] text-ink" : "text-[#c9cdd2]"
-                    }`}
-                  >
-                    <input type="radio" name="call-lang" value={id} checked={lang === id} onChange={() => setLang(id)} className="sr-only" />
-                    {name}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="mt-auto grid w-full grid-cols-2 gap-6 pt-10">
-              <RoundButton label="Decline" tone="steel" icon={<HangUpIcon />} onClick={() => setDeclined(true)} ariaLabel="Decline the demo call" />
-              <RoundButton
-                label="Answer"
-                tone="haldi"
-                icon={<PhoneIcon />}
-                onClick={() => void answer()}
-                buttonRef={answerRef}
-                ariaLabel="Answer the demo call. Uses your microphone for up to 60 seconds."
-              />
-            </div>
-          </div>
-        ))}
-      {(state.phase === "connecting" || state.phase === "ringing") && <Connecting />}
-      {state.phase === "live" && <LiveCall state={state} onHangup={hangup} onMute={toggleMute} onPhoto={sendPhoto} />}
-      {state.phase === "ended" && state.endCode === "credit_cap" && <SampleCall text={state.endText ?? ""} />}
-      {state.phase === "ended" && state.endCode !== "credit_cap" && <EndedCall state={state} onAgain={reset} />}
-    </PhoneFrame>
+    <Device ringing={ringing} idle={state.phase === "idle" || state.phase === "ended"}>
+      <IosScreen
+        state={state}
+        lang={lang}
+        setLang={setLang}
+        missed={missed}
+        remindIn={remindAt === null ? 0 : Math.max(0, Math.ceil((remindAt - now) / 1000))}
+        answerRef={answerRef}
+        actions={{
+          answer: () => void answer(),
+          hangup,
+          toggleMute,
+          sendPhoto,
+          reset,
+          decline: () => setMissed("declined"),
+          remind: () => {
+            setNow(Date.now());
+            setRemindAt(Date.now() + REMIND_SECONDS * 1000);
+            setMissed("remind");
+          },
+          callBack: () => {
+            ringAgain();
+            void answer();
+          },
+        }}
+      />
+    </Device>
   );
 }

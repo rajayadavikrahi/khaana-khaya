@@ -8,7 +8,7 @@ An AI that calls you in your own mother's voice, with her permission, and makes 
 
 ![The landing page: the headline "Khaana khaya?" above a live demo window with a ringing phone and a 3D steel thali Bahana Meter](docs/images/hero.png)
 
-The landing page is a live product: the phone really calls, and the 3D steel thali (Three.js, loaded lazily) swings to the real Bahana score of the call or of any excuse you type. Mobile Lighthouse: 100 performance, 100 accessibility.
+The landing page is a live product: a burgundy 3D phone (Three.js, loaded lazily) really calls you, with a working Dynamic Island, and the 3D steel thali swings to the real Bahana score of the call or of any excuse you type. Mobile Lighthouse: 100 performance, 100 accessibility.
 
 ## What it does
 

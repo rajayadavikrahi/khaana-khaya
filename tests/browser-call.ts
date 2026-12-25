@@ -78,8 +78,9 @@ if (asUser) {
   await page.getByRole("button", { name: /Answer Mummy's call/ }).click();
 } else {
   await page.goto(base, { waitUntil: "networkidle" });
-  if (lang === "en") await page.getByText("English", { exact: true }).click();
-  await page.getByRole("button", { name: /Uses your microphone/ }).click();
+  if (lang === "en") await page.getByText("English", { exact: true }).click({ force: true });
+  // The 3D phone sways gently while it rings, so skip the "stable element" wait.
+  await page.getByRole("button", { name: /Uses your microphone/ }).click({ force: true });
 }
 
 const captions = page.getByLabel("Live captions");
