@@ -12,6 +12,9 @@ const payloadSchema = z.object({
   kind: z.enum(["demo", "user"]),
   sub: z.string().nullable(),
   lang: z.string().min(2).max(5),
+  mode: z.enum(["demo", "now", "scheduled", "test"]),
+  callId: z.string().uuid(),
+  reminderId: z.string().nullable(),
   exp: z.number().int(),
   nonce: z.string().uuid(),
 });

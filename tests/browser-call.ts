@@ -7,6 +7,7 @@
  */
 import { mkdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
+import { createTestUser, type TestUser } from "./lib/test-user";
 
 const base = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://localhost:5173";
 const lang = process.argv.includes("--lang") ? process.argv[process.argv.indexOf("--lang") + 1] ?? "hi" : "hi";
@@ -52,20 +53,34 @@ const browser = await chromium.launch({
   ],
 });
 const isLocal = /localhost|127\.0\.0\.1/.test(base);
+const asUser = process.argv.includes("--user");
+let testUser: TestUser | null = null;
 const context = await browser.newContext({
   viewport: { width: 360, height: 800 },
   permissions: ["microphone"],
   ...(isLocal ? { extraHTTPHeaders: { "x-real-ip": `browser-test-${crypto.randomUUID().slice(0, 8)}` } } : {}),
 });
+if (asUser) {
+  testUser = await createTestUser({ firstName: "Rohan" });
+  const [name, value] = testUser.cookie.split("=") as [string, string];
+  await context.addCookies([{ name, value, url: base }]);
+}
 const page = await context.newPage();
 const errors: string[] = [];
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 page.on("pageerror", (e) => errors.push(e.message));
 
-await page.goto(base, { waitUntil: "networkidle" });
-if (lang === "en") await page.getByText("English", { exact: true }).click();
 const t0 = Date.now();
-await page.getByRole("button", { name: /Answer the demo call/ }).first().click();
+if (asUser) {
+  await page.goto(`${base}/app/call?mode=now`, { waitUntil: "networkidle" });
+  await page.getByText("Calling you").waitFor({ timeout: 15_000 });
+  console.log(`✅ ${((Date.now() - t0) / 1000).toFixed(1)}s  phone ringing, call prepared`);
+  await page.getByRole("button", { name: /Answer Mummy's call/ }).click();
+} else {
+  await page.goto(base, { waitUntil: "networkidle" });
+  if (lang === "en") await page.getByText("English", { exact: true }).click();
+  await page.getByRole("button", { name: /Answer the demo call/ }).first().click();
+}
 
 const captions = page.getByLabel("Live captions");
 const result = { mummyLines: 0, youLines: 0, meterShown: false, hungUp: false };
@@ -107,6 +122,7 @@ try {
 }
 if (errors.length) console.log(`Console errors:\n${errors.map((e) => `   ${e}`).join("\n")}`);
 await browser.close();
+await testUser?.remove();
 const ok = result.mummyLines > 0 && result.youLines > 0 && result.meterShown && result.hungUp && errors.length === 0;
 console.log(ok ? "\nBrowser call passed" : "\nBrowser call FAILED");
 process.exit(ok ? 0 : 1);

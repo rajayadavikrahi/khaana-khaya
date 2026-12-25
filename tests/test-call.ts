@@ -1,5 +1,11 @@
 /**
- * bun run test:call <base-url> [--lang hi|en] [--origin <url>]
+ * bun run test:call <base-url> [--lang hi|en] [--origin <url>] [--user] [--notes] [--prepare] [--photo <jpg>] [--barge]
+ *
+ * --user     signed-in call as a throwaway test user (removed afterwards)
+ * --notes    give that user Mummy's notes (nickname Chintu)
+ * --prepare  ring first, answer after "ready" (tests prepare-while-ringing)
+ * --photo    send this JPEG when Mummy asks for a plate photo
+ * --barge    talk over Mummy's second sentence (tests interruption)
  *
  * A fake caller for the demo call. Makes the caller's lines with Bulbul
  * (cached in spike-output/fake-mic/), gets a demo ticket, opens the call
@@ -12,9 +18,14 @@
  */
 import { mkdir } from "node:fs/promises";
 import type { SarvamAI } from "sarvamai";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { serverMessage } from "../shared/call-protocol";
 import { pcm16ToWav } from "../server/audio/wav";
+import { sealJson } from "../server/crypto/seal";
+import { db, schema } from "../server/db/client";
 import { sarvam } from "../server/sarvam/client";
+import { createTestUser, type TestUser } from "./lib/test-user";
 
 const callerLines = {
   hi: {
@@ -48,6 +59,12 @@ const set = callerLines[langArg];
 const origin = arg("--origin") ?? new URL(base).origin;
 const isLocal = /localhost|127\.0\.0\.1/.test(base);
 const fakeIp = isLocal ? `test-${crypto.randomUUID().slice(0, 8)}` : undefined;
+const asUser = process.argv.includes("--user");
+const withNotes = process.argv.includes("--notes");
+const prepare = process.argv.includes("--prepare");
+const barge = process.argv.includes("--barge");
+const photoPath = arg("--photo");
+let testUser: TestUser | null = null;
 
 // --- 1. Caller audio, 16 kHz linear16, cached ---
 const micDir = new URL("../spike-output/fake-mic/", import.meta.url).pathname;
@@ -73,24 +90,53 @@ const utterances = await Promise.all(set.lines.map((t, i) => callerPcm(t, i)));
 // --- 2. Ticket ---
 const headers: Record<string, string> = { "content-type": "application/json", origin };
 if (fakeIp) headers["x-real-ip"] = fakeIp;
-const ticketRes = await fetch(new URL("/api/call/demo-ticket", base), { method: "POST", headers, body: JSON.stringify({ lang: langArg }) });
+if (asUser) {
+  testUser = await createTestUser({ firstName: "Rohan" });
+  headers.cookie = testUser.cookie;
+  await db().update(schema.profile).set({ language: langArg }).where(eq(schema.profile.userId, testUser.id));
+  if (withNotes) {
+    await db()
+      .insert(schema.mummy)
+      .values({
+        id: randomUUID(),
+        userId: testUser.id,
+        linkTokenHash: randomUUID(),
+        linkExpiresAt: new Date(),
+        status: "active",
+        voiceKind: "stock",
+        language: langArg,
+        notesSealed: sealJson({ nickname: "Chintu", foodsLoved: ["rajma chawal"], foodsAvoided: ["karela"], habits: ["never drinks water"], reminderTimes: ["1:30 pm"], scoldings: ["Phone neeche rakh!"], neverSay: [] }),
+        notesConfirmedAt: new Date(),
+      });
+  }
+}
+const ticketRes = await fetch(new URL(asUser ? "/api/call/user/ticket" : "/api/call/demo-ticket", base), {
+  method: "POST",
+  headers,
+  body: JSON.stringify(asUser ? { mode: "now" } : { lang: langArg }),
+});
 const ticketJson = (await ticketRes.json()) as { ticket?: string; message?: string; error?: string };
 if (!ticketRes.ok || !ticketJson.ticket) {
   console.error(`❌ ticket refused (${ticketRes.status}): ${ticketJson.message ?? ticketJson.error ?? "unknown"}`);
+  await testUser?.remove();
   process.exit(1);
 }
-console.log(`✅ ticket issued`);
+console.log(`✅ ticket issued${asUser ? " (signed-in user)" : ""}`);
 
 // --- 3. Call ---
 const outDir = new URL(`../spike-output/test-call-${new Date().toISOString().replace(/[:.]/g, "-")}/`, import.meta.url).pathname;
 await mkdir(outDir, { recursive: true });
-const wsUrl = new URL(`/api/call/ws?ticket=${encodeURIComponent(ticketJson.ticket)}`, base);
+const wsUrl = new URL(`/api/call/ws?ticket=${encodeURIComponent(ticketJson.ticket)}${prepare ? "&prepare=1" : ""}`, base);
 wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
 const wsHeaders: Record<string, string> = { origin };
 if (fakeIp) wsHeaders["x-real-ip"] = fakeIp;
+let sentencesThisTurn = 0;
+let barged = false;
 
 const t0 = performance.now();
-const ws = new WebSocket(wsUrl.toString(), { headers: wsHeaders });
+/** Bun's WebSocket takes headers; the DOM type in this tsconfig doesn't know that. */
+const BunWebSocket = WebSocket as unknown as new (url: string, opts: { headers: Record<string, string> }) => WebSocket;
+const ws = new BunWebSocket(wsUrl.toString(), { headers: wsHeaders });
 ws.binaryType = "arraybuffer";
 
 let turn = 0;
@@ -145,15 +191,46 @@ ws.onmessage = (e) => {
     case "connected":
       console.log(`${at}  connected · ${m.voice} voice · ${m.maxSeconds}s cap`);
       break;
+    case "ready":
+      console.log(`${at}  ringing and ready; answering in 1.5 s`);
+      setTimeout(() => {
+        lastWordAt = performance.now();
+        ws.send(JSON.stringify({ t: "answer" }));
+      }, 1500);
+      break;
     case "speak_start":
       sampleRate = m.sampleRate;
-      console.log(`${at}  Mummy: ${m.text}`);
+      sentencesThisTurn += 1;
+      console.log(`${at}  Mummy: ${m.text}${m.interruptible ? "" : "  (can't be interrupted)"}`);
+      if (barge && !barged && m.interruptible && turn >= 1 && sentencesThisTurn >= 2) {
+        barged = true;
+        console.log(`${at}  (caller talks over Mummy; 1 sentence heard)`);
+        ws.send(JSON.stringify({ t: "barge_in", heard: 1 }));
+      }
+      break;
+    case "ask_photo":
+      console.log(`${at}  📷 Mummy asked for a photo`);
+      if (photoPath) {
+        void Bun.file(photoPath)
+          .arrayBuffer()
+          .then((b) => ws.send(JSON.stringify({ t: "photo", data: `data:image/jpeg;base64,${Buffer.from(b).toString("base64")}` })));
+      }
+      break;
+    case "photo_result":
+      console.log(`${at}  📷 photo checked: ${m.isFood ? "food" : "not food"} (${m.dish})`);
+      break;
+    case "meter":
+      console.log(`${at}  meter: ${Math.round(m.excuse * 100)}% bahana, ${m.status}`);
+      break;
+    case "gentle":
+      console.log(`${at}  gentle mode: ${m.helplineName} ${m.numbers.join(" / ")}`);
       break;
     case "speak_end":
       saveMummyTurn();
       ws.send(JSON.stringify({ t: "playback_done" }));
       break;
     case "listening": {
+      sentencesThisTurn = 0;
       const pcm = utterances[turn];
       if (!pcm) {
         console.log(`${at}  (no more lines, hanging up)`);
@@ -181,8 +258,14 @@ ws.onmessage = (e) => {
       break;
   }
 };
-ws.onclose = (e) => {
+ws.onclose = async (e) => {
   saveMummyTurn();
+  if (testUser) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const [row] = await db().select().from(schema.call).where(eq(schema.call.userId, testUser.id));
+    console.log(`saved call: result ${row?.result ?? "?"}, dodged ${row?.dodged}, median ${row?.medianLatencyMs ?? "?"} ms, ₹${row?.costInr}, transcript kept: ${Boolean(row?.transcriptSealed)}`);
+    await testUser.remove();
+  }
   const sorted = [...latencies].sort((a, b) => a - b);
   const med = sorted.length ? Math.round(sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) : null;
   console.log(`\nclosed (${e.code}) · replies ${latencies.length} · last word → first audio: ${latencies.map((l) => Math.round(l)).join(", ")} ms · median ${med ?? "n/a"} ms`);

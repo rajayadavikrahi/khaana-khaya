@@ -1,13 +1,16 @@
 /**
  * Plays streamed 16-bit PCM without gaps by scheduling each chunk right after
- * the previous one. Calls `onDrained` once everything sent so far has played
- * and `markEnd()` has been called.
+ * the previous one. Tracks sentence boundaries so a barge-in can report how
+ * many sentences the user actually heard.
  */
 export class PcmPlayer {
   private nextTime = 0;
   private readonly sources = new Set<AudioBufferSourceNode>();
   private ended = false;
   private readonly gain: GainNode;
+  /** End time (ctx seconds) of the last chunk of each sentence in this turn. */
+  private sentenceEnds: number[] = [];
+  private current = -1;
 
   constructor(
     private readonly ctx: AudioContext,
@@ -15,6 +18,18 @@ export class PcmPlayer {
   ) {
     this.gain = ctx.createGain();
     this.gain.connect(ctx.destination);
+  }
+
+  /** A new sentence starts; its audio follows. */
+  startSentence(): void {
+    this.current += 1;
+    this.sentenceEnds[this.current] = Math.max(this.ctx.currentTime, this.nextTime);
+  }
+
+  /** New turn: reset sentence counting. */
+  newTurn(): void {
+    this.sentenceEnds = [];
+    this.current = -1;
   }
 
   /** Raw little-endian 16-bit mono PCM. */
@@ -32,11 +47,18 @@ export class PcmPlayer {
     const start = Math.max(this.ctx.currentTime + 0.06, this.nextTime);
     src.start(start);
     this.nextTime = start + buffer.duration;
+    if (this.current >= 0) this.sentenceEnds[this.current] = this.nextTime;
     this.sources.add(src);
     src.onended = () => {
       this.sources.delete(src);
       this.checkDrained();
     };
+  }
+
+  /** Sentences of this turn whose audio has fully played. */
+  heardSentences(): number {
+    const now = this.ctx.currentTime;
+    return this.sentenceEnds.filter((t) => t <= now).length;
   }
 
   /** No more audio is coming for this turn. */
@@ -60,6 +82,7 @@ export class PcmPlayer {
     }
     this.sources.clear();
     this.nextTime = 0;
+    this.ended = false;
   }
 
   private checkDrained(): void {

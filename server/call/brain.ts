@@ -25,6 +25,7 @@ async function attempt(
   turns: ChatTurn[],
   onSentence: (s: string) => void,
   signal: AbortSignal,
+  sessionId: string,
 ): Promise<Omit<ReplyResult, "failed">> {
   const t0 = performance.now();
   let firstSentenceMs: number | null = null;
@@ -39,8 +40,9 @@ async function attempt(
     onSentence(s);
   };
 
-  const stream = await sarvam().chat.completions(
+  const stream = await sarvam().chat.completionsV2(
     {
+      "x-session-affinity": sessionId,
       model: models.conversation.model,
       messages: turns as SarvamAI.ChatCompletionRequestMessage[],
       stream: true,
@@ -77,11 +79,13 @@ export async function generateReply(opts: {
   turns: ChatTurn[];
   onSentence: (s: string) => void;
   signal: AbortSignal;
+  /** Keeps one call's requests together on Sarvam's side. */
+  sessionId: string;
 }): Promise<ReplyResult> {
   let spent = { inputTokens: 0, outputTokens: 0 };
   for (let tryNo = 1; tryNo <= 2; tryNo++) {
     try {
-      const r = await attempt(opts.turns, opts.onSentence, opts.signal);
+      const r = await attempt(opts.turns, opts.onSentence, opts.signal, opts.sessionId);
       if (r.sentences.length > 0 || opts.signal.aborted) {
         return { ...r, inputTokens: r.inputTokens + spent.inputTokens, outputTokens: r.outputTokens + spent.outputTokens, failed: false };
       }

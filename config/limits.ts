@@ -17,6 +17,11 @@ export const limits = {
     wrapUpBeforeEndSeconds: 8,
     /** Max size of one audio frame from the browser. */
     maxClientFrameBytes: 64_000,
+    /**
+     * Talking over Mummy. The browser stops her audio when the mic stays above
+     * this level for this long (echo cancellation keeps her own voice below it).
+     */
+    bargeIn: { enabled: true, peakThreshold: 0.22, holdMs: 280 },
     /** Target: user's last word to Mummy's first sound. */
     targetReplyLatencyMs: 1500,
   },

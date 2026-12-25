@@ -1,23 +1,35 @@
+import { randomUUID } from "node:crypto";
 import { upgradeWebSocket } from "@hono/bun";
 import type { ServerWebSocket } from "bun";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { findLanguage, type LanguageConfig } from "../../config/languages";
 import { limits } from "../../config/limits";
 import { fixedLines } from "../../config/scripts";
 import { clientMessage, type ServerMessage } from "../../shared/call-protocol";
-import { CallSession, type CallSummary } from "../call/session";
-import { addCredits, claimCallSlot, creditsLeftToday } from "../guard/credits";
+import { recordCallEnd, userCallsKey } from "../call/finish";
+import type { ReminderKind } from "../call/prompts";
+import { CallSession, type OpenedVoice } from "../call/session";
+import { open, openJson } from "../crypto/seal";
+import { db, schema } from "../db/client";
+import { optionalEnv } from "../env";
+import { claimCallSlot, creditsLeftToday } from "../guard/credits";
 import { allowDemoCall } from "../guard/rate-limit";
 import { clientIp, originAllowed } from "../guard/request";
+import { requireAdult, requireUser, type UserVars } from "../guard/session";
 import { issueTicket, redeemTicket, type TicketPayload } from "../guard/ticket";
-import { isCloneLanguageCode } from "../sarvam/cloned-voice";
+import { logError } from "../ledger";
+import { notesForPrompt, notesSchema } from "../mummy/notes";
+import { voiceSourceFor } from "../mummy/voice";
+import { istDate, redis } from "../redis";
+import { isCloneLanguageCode, openClonedVoiceStream } from "../sarvam/cloned-voice";
 import { openStockVoiceStream } from "../sarvam/stock-voice";
 
 type Vars = { Variables: { ticket: TicketPayload; language: LanguageConfig; releaseSlot: () => Promise<void> } };
 
-/** A demo call costs about ₹1–2. Don't start one with less than this left today. */
-const demoCallReserveInr = 3;
+/** A call costs about ₹1–3. Don't start one with less than this left today. */
+const callReserveInr = 3;
 
 /** A language can be used for calls only if it is enabled and has its fixed lines and a stock voice. */
 function callableLanguage(id: string): LanguageConfig | null {
@@ -26,18 +38,17 @@ function callableLanguage(id: string): LanguageConfig | null {
   return lang;
 }
 
-const demoTicketBody = z.object({ lang: z.string().min(2).max(5) });
-
 export const callRoutes = new Hono<Vars>();
+
+/* ---------- Demo call from the landing page: no login ---------- */
 
 callRoutes.post("/demo-ticket", async (c) => {
   if (!originAllowed(c)) return c.json({ error: "forbidden_origin", message: "Open this from the Khaana Khaya website." }, 403);
-  const parsed = demoTicketBody.safeParse(await c.req.json().catch(() => null));
+  const parsed = z.object({ lang: z.string().min(2).max(5) }).safeParse(await c.req.json().catch(() => null));
   const lang = parsed.success ? callableLanguage(parsed.data.lang) : null;
   if (!lang) return c.json({ error: "invalid_language", message: "Pick Hindi or English for the demo call." }, 400);
-
-  if ((await creditsLeftToday()) < demoCallReserveInr) {
-    return c.json({ error: "credit_cap", message: "Today's free demo calls are used up. Please try again tomorrow." }, 503);
+  if ((await creditsLeftToday()) < callReserveInr) {
+    return c.json({ error: "credit_cap", message: "Today's free calls are used up, so here's a recording instead. Live calls are back tomorrow." }, 503);
   }
   const limit = await allowDemoCall(clientIp(c));
   if (!limit.ok) {
@@ -46,8 +57,94 @@ callRoutes.post("/demo-ticket", async (c) => {
       429,
     );
   }
-  return c.json({ ticket: issueTicket({ kind: "demo", sub: null, lang: lang.id }), maxSeconds: limits.call.demoMaxSeconds });
+  const ticket = issueTicket({ kind: "demo", sub: null, lang: lang.id, mode: "demo", callId: randomUUID(), reminderId: null });
+  return c.json({ ticket, maxSeconds: limits.call.demoMaxSeconds });
 });
+
+/* ---------- Calls for signed-in users ---------- */
+
+const userTicketBody = z.object({ mode: z.enum(["now", "scheduled", "test"]), reminderId: z.string().max(64).nullable().optional() });
+
+const userCalls = new Hono<UserVars>();
+userCalls.use("*", async (c, next) => {
+  if (!originAllowed(c)) return c.json({ error: "forbidden_origin" }, 403);
+  await next();
+});
+userCalls.use("*", requireUser, requireAdult);
+
+userCalls.post("/ticket", async (c) => {
+  const body = userTicketBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: "invalid" }, 400);
+  const u = c.get("user");
+  const [p] = await db().select({ language: schema.profile.language }).from(schema.profile).where(eq(schema.profile.userId, u.id)).limit(1);
+  const lang = callableLanguage(p?.language ?? "hi") ?? callableLanguage("hi");
+  if (!lang) return c.json({ error: "invalid_language" }, 400);
+  if (body.data.reminderId) {
+    const [r] = await db()
+      .select({ id: schema.reminder.id })
+      .from(schema.reminder)
+      .where(and(eq(schema.reminder.id, body.data.reminderId), eq(schema.reminder.userId, u.id)))
+      .limit(1);
+    if (!r) return c.json({ error: "not_found" }, 404);
+  }
+  if ((await creditsLeftToday()) < callReserveInr) {
+    return c.json({ error: "credit_cap", message: "Mummy has used up today's free calls for everyone. She'll call again tomorrow." }, 503);
+  }
+  const key = userCallsKey(u.id, istDate());
+  const n = await redis().incr(key);
+  await redis().expire(key, 2 * 86_400);
+  if (n > optionalEnv().maxCallsPerUserPerDay) {
+    await redis().decr(key);
+    return c.json({ error: "daily_limit", message: `That's ${optionalEnv().maxCallsPerUserPerDay} calls today. Mummy will call again tomorrow.` }, 429);
+  }
+  const ticket = issueTicket({ kind: "user", sub: u.id, lang: lang.id, mode: body.data.mode, callId: randomUUID(), reminderId: body.data.reminderId ?? null });
+  return c.json({ ticket, maxSeconds: limits.call.maxSeconds });
+});
+
+callRoutes.route("/user", userCalls);
+
+/* ---------- The call socket ---------- */
+
+type UserContext = { nickname: string | null; notes: string | null; reminderKind: ReminderKind | null; reminderLabel: string | null; openVoice: () => Promise<OpenedVoice> };
+
+async function userContext(userId: string, reminderId: string | null, lang: LanguageConfig, stock: () => Promise<OpenedVoice>): Promise<UserContext> {
+  const [m] = await db().select().from(schema.mummy).where(eq(schema.mummy.userId, userId)).limit(1);
+  let nickname: string | null = null;
+  let notes: string | null = null;
+  if (m?.notesSealed) {
+    const parsed = notesSchema.safeParse(openJson(m.notesSealed));
+    if (parsed.success) {
+      nickname = parsed.data.nickname;
+      notes = notesForPrompt(parsed.data) || null;
+    }
+  }
+  if (!nickname) {
+    const [p] = await db().select({ firstName: schema.profile.firstName }).from(schema.profile).where(eq(schema.profile.userId, userId)).limit(1);
+    nickname = p?.firstName ?? null;
+  }
+  let reminderKind: ReminderKind | null = null;
+  let reminderLabel: string | null = null;
+  if (reminderId) {
+    const [r] = await db().select().from(schema.reminder).where(and(eq(schema.reminder.id, reminderId), eq(schema.reminder.userId, userId))).limit(1);
+    if (r) {
+      reminderKind = r.kind;
+      reminderLabel = r.labelSealed ? open(r.labelSealed) : null;
+    }
+  }
+  const source = m ? voiceSourceFor(m) : null;
+  const cloneCode = lang.cloneCode;
+  const openVoice = async (): Promise<OpenedVoice> => {
+    if (!source || !isCloneLanguageCode(cloneCode)) return stock();
+    try {
+      return { speaker: await openClonedVoiceStream({ source, languageCode: cloneCode }), kind: "cloned" };
+    } catch (err) {
+      await logError("cloned_voice", err instanceof Error ? err.message : String(err));
+      const fallback = await stock();
+      return { ...fallback, notice: "Mummy's own voice didn't load, so this call uses the AI Mummy voice." };
+    }
+  };
+  return { nickname, notes, reminderKind, reminderLabel, openVoice };
+}
 
 callRoutes.get(
   "/ws",
@@ -69,29 +166,23 @@ callRoutes.get(
     const ticket = c.get("ticket");
     const language = c.get("language");
     const releaseSlot = c.get("releaseSlot");
+    const waitForAnswer = ticket.kind === "user" && c.req.query("prepare") === "1";
     let session: CallSession | null = null;
     let raw: ServerWebSocket<unknown> | null = null;
-
-    const onEnd = (summary: CallSummary) => {
-      // One line per call, no transcript or personal data.
-      console.log(`[call] ${JSON.stringify(summary)}`);
-      void addCredits(summary.costInr).catch((e: unknown) => console.error(`[call] could not record credits: ${String(e)}`));
-      void releaseSlot();
-    };
 
     return {
       onOpen(_evt, ws) {
         raw = ws.raw as ServerWebSocket<unknown>;
-        const open = () => raw !== null && raw.readyState === 1;
+        const isOpen = () => raw !== null && raw.readyState === 1;
         const transport = {
           json: (msg: ServerMessage) => {
-            if (open()) raw?.send(JSON.stringify(msg));
+            if (isOpen()) raw?.send(JSON.stringify(msg));
           },
           audio: (pcm: Uint8Array) => {
-            if (open()) raw?.send(pcm);
+            if (isOpen()) raw?.send(pcm);
           },
           close: (code: number, reason: string) => {
-            if (open()) raw?.close(code, reason);
+            if (isOpen()) raw?.close(code, reason);
           },
         };
         const speakerCode = language.cloneCode;
@@ -102,28 +193,51 @@ callRoutes.get(
           void releaseSlot();
           return;
         }
-        session = new CallSession({
-          mode: ticket.kind,
-          language,
-          nickname: null,
-          maxSeconds: ticket.kind === "demo" ? limits.call.demoMaxSeconds : limits.call.maxSeconds,
-          voiceKind: "stock",
-          openSpeaker: () => openStockVoiceStream({ languageCode: speakerCode, speaker: stockSpeaker }),
-          transport,
-          onEnd,
-        });
-        session.start().catch((err: unknown) => {
-          console.error(`[call] could not start: ${err instanceof Error ? err.message : String(err)}`);
-          transport.json({ t: "ended", reason: "error", text: "Mummy couldn't connect. Please try again in a few minutes." });
-          transport.close(1011, "start_failed");
-          session?.disconnected();
-        });
+        const stock = async (): Promise<OpenedVoice> => ({ speaker: await openStockVoiceStream({ languageCode: speakerCode, speaker: stockSpeaker }), kind: "stock" });
+
+        void (async () => {
+          try {
+            await db().insert(schema.call).values({ id: ticket.callId, userId: ticket.sub, mode: ticket.mode, language: language.id, voiceKind: "stock" });
+            const ctx: UserContext = ticket.sub
+              ? await userContext(ticket.sub, ticket.reminderId, language, stock)
+              : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, openVoice: stock };
+            if (!raw) return;
+            session = new CallSession({
+              callId: ticket.callId,
+              mode: ticket.mode,
+              userId: ticket.sub,
+              language,
+              nickname: ctx.nickname,
+              notes: ctx.notes,
+              reminderKind: ctx.reminderKind,
+              reminderLabel: ctx.reminderLabel,
+              maxSeconds: ticket.kind === "demo" ? limits.call.demoMaxSeconds : limits.call.maxSeconds,
+              waitForAnswer,
+              openVoice: ctx.openVoice,
+              transport,
+              onEnd: (summary) => {
+                // One line per call: numbers only, no transcript or personal data.
+                console.log(
+                  `[call] ${JSON.stringify({ mode: summary.mode, lang: summary.language, voice: summary.voiceKind, end: summary.endReason, s: summary.durationSeconds, turns: summary.userTurns, latencyMs: summary.replyLatenciesMs, median: summary.medianReplyLatencyMs, inr: summary.costInr, blocked: summary.blockedSentences })}`,
+                );
+                void recordCallEnd(summary).finally(() => void releaseSlot());
+              },
+            });
+            await session.start();
+          } catch (err) {
+            await logError("call_start", err instanceof Error ? err.message : String(err));
+            transport.json({ t: "ended", reason: "error", text: "Mummy couldn't connect. Please try again in a few minutes." });
+            transport.close(1011, "start_failed");
+            if (session) session.disconnected();
+            else void releaseSlot();
+          }
+        })();
       },
       onMessage(evt) {
         if (!session) return;
         const data = evt.data;
         if (typeof data === "string") {
-          if (data.length > 200) return;
+          if (data.length > 720_000) return;
           let json: unknown;
           try {
             json = JSON.parse(data);
@@ -132,11 +246,26 @@ callRoutes.get(
           }
           const msg = clientMessage.safeParse(json);
           if (!msg.success) return;
-          if (msg.data.t === "playback_done") session.onPlaybackDone();
-          else session.hangup();
+          switch (msg.data.t) {
+            case "playback_done":
+              session.onPlaybackDone();
+              break;
+            case "hangup":
+              session.hangup();
+              break;
+            case "answer":
+              session.answer();
+              break;
+            case "barge_in":
+              session.onBargeIn(msg.data.heard);
+              break;
+            case "photo":
+              void session.onPhoto(msg.data.data);
+              break;
+          }
           return;
         }
-        if (data instanceof Blob) return; // Bun delivers binary as ArrayBuffer; ignore anything else.
+        if (data instanceof Blob) return;
         const pcm = new Uint8Array(data);
         if (pcm.byteLength === 0 || pcm.byteLength > limits.call.maxClientFrameBytes || pcm.byteLength % 2 !== 0) return;
         session.onClientAudio(pcm);

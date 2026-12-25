@@ -7,21 +7,21 @@ beforeAll(() => {
 
 describe("call tickets", () => {
   test("a fresh ticket verifies", () => {
-    const t = issueTicket({ kind: "demo", sub: null, lang: "hi" });
+    const t = issueTicket({ kind: "demo", sub: null, lang: "hi", mode: "demo", callId: crypto.randomUUID(), reminderId: null });
     const r = readTicket(t);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.payload.lang).toBe("hi");
   });
 
   test("a tampered ticket is rejected", () => {
-    const t = issueTicket({ kind: "demo", sub: null, lang: "hi" });
+    const t = issueTicket({ kind: "demo", sub: null, lang: "hi", mode: "demo", callId: crypto.randomUUID(), reminderId: null });
     const [body, sig] = t.split(".");
     const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body ?? "", "base64url").toString()), kind: "user" })).toString("base64url");
     expect(readTicket(`${forged}.${sig}`)).toEqual({ ok: false, reason: "bad_signature" });
   });
 
   test("an expired ticket is rejected", () => {
-    const t = issueTicket({ kind: "demo", sub: null, lang: "en" }, Date.now() - 5 * 60_000);
+    const t = issueTicket({ kind: "demo", sub: null, lang: "en", mode: "demo", callId: crypto.randomUUID(), reminderId: null }, Date.now() - 5 * 60_000);
     expect(readTicket(t)).toEqual({ ok: false, reason: "expired" });
   });
 

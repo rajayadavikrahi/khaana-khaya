@@ -14,7 +14,7 @@
     "spike:stock": "bun scripts/spike-stock.ts",
     "test": "bun test",
     "spike:ws": "bun scripts/spike-ws.ts",
-    "test:call": "bun scripts/test-call.ts",
+    "test:call": "bun tests/test-call.ts",
     "screens": "bun tests/screens.ts",
     "test:browser-call": "bun tests/browser-call.ts",
     "vercel:env": "bun scripts/vercel-env.ts",

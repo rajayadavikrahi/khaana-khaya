@@ -2,8 +2,11 @@ import type { SarvamAI } from "sarvamai";
 import { z } from "zod";
 import { sarvam } from "./client";
 
+/** OpenAI-style content parts, which chat v2 accepts (images only as inline data URLs). */
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail?: "low" | "high" | "auto" } };
+
 /**
- * A non-streaming chat call that must answer in a strict JSON schema, made from
+ * A non-streaming chat (v2) call that must answer in a strict JSON schema, made from
  * a Zod schema and validated with the same schema.
  */
 export async function chatJson<S extends z.ZodType>(opts: {
@@ -11,14 +14,14 @@ export async function chatJson<S extends z.ZodType>(opts: {
   name: string;
   schema: S;
   system: string;
-  user: string | SarvamAI.ResponseInputContentPart[];
+  user: string | ContentPart[];
   maxTokens: number;
   timeoutSeconds?: number;
 }): Promise<{ value: z.infer<S>; inputTokens: number; outputTokens: number }> {
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>;
-  const res = await sarvam().chat.completions(
+  const res = await sarvam().chat.completionsV2(
     {
-      model: opts.model as SarvamAI.SarvamModelIds,
+      model: opts.model as SarvamAI.V2ModelIds,
       messages: [
         { role: "system", content: opts.system },
         { role: "user", content: opts.user },

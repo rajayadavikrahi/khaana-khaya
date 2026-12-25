@@ -22,6 +22,8 @@ export const models = {
   },
   vision: {
     model: "gemma4",
+    /** Largest photo we accept from the browser, as a base64 data URL. */
+    maxDataUrlChars: 700_000,
   },
   stockVoice: {
     model: "bulbul:v4-flash",

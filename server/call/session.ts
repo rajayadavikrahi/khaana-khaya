@@ -1,21 +1,26 @@
+import { teleManas } from "../../config/helplines";
 import type { LanguageConfig } from "../../config/languages";
 import { limits } from "../../config/limits";
 import { fixedLines, type FixedLines } from "../../config/scripts";
 import type { EndReason, ServerMessage } from "../../shared/call-protocol";
+import { scoreReply } from "../bahana/meter";
 import { isSttLanguageCode, openListener, type Listener } from "../sarvam/listener";
 import type { Speaker } from "../sarvam/speaker";
-import { teleManas } from "../../config/helplines";
-import { scoreReply } from "../bahana/meter";
-import { generateReply, type ChatTurn } from "./brain";
+import { generateReply, type ChatTurn, type ReplyResult } from "./brain";
 import { costInr, emptyUsage, type Usage } from "./cost";
-import { mummySystemPrompt, openerInstruction } from "./prompts";
+import { callResult, callWasDodge, excuseThreshold, type AnswerScore } from "./dodges";
+import { gentleRule, mummySystemPrompt, openerInstruction, type ReminderKind } from "./prompts";
+import { hardLimitBroken, soundsLikeGentle } from "./safety";
+import { checkPlate, validPhotoDataUrl } from "./vision";
 
 /**
- * One live call: browser mic → Saaras → Sarvam 105B → sentence splitter → voice → browser.
+ * One live call: browser mic → Saaras → Sarvam 105B → sentence splitter →
+ * hard-limit filter → voice → browser.
  *
- * Turn-taking is half-duplex for now: the browser stops sending audio while
- * Mummy speaks and tells us when playback is done, because phone speakers echo
- * into the mic. Barge-in arrives in Step 5 once it is tuned on real calls.
+ * Turn-taking: the browser sends the mic only while Mummy listens, except when
+ * it detects the user talking over her (barge-in). Then it stops her audio at
+ * once and tells us how many sentences were actually heard; only those are
+ * remembered. The AI disclosure line can't be interrupted or skipped.
  */
 export type CallTransport = {
   json(msg: ServerMessage): void;
@@ -23,9 +28,14 @@ export type CallTransport = {
   close(code: number, reason: string): void;
 };
 
+export type CallMode = "demo" | "now" | "scheduled" | "test";
+
 export type CallSummary = {
-  mode: "demo" | "user";
+  callId: string;
+  mode: CallMode;
+  userId: string | null;
   language: string;
+  voiceKind: "cloned" | "stock";
   endReason: EndReason;
   durationSeconds: number;
   userTurns: number;
@@ -33,19 +43,37 @@ export type CallSummary = {
   replyLatenciesMs: number[];
   medianReplyLatencyMs: number | null;
   usage: Usage;
+  visionCostInr: number;
   costInr: number;
   voiceFailed: boolean;
+  answers: AnswerScore[];
+  gentle: boolean;
+  foodPhotoVerified: boolean;
+  photoChecked: boolean;
+  dodged: boolean;
+  result: ReturnType<typeof callResult>;
+  blockedSentences: number;
+  /** User and Mummy lines only, for the user's own history. Never call audio. */
+  transcript: { who: "you" | "mummy"; text: string }[];
 };
 
-type State = "starting" | "speaking" | "waiting_playback" | "listening" | "thinking" | "ended";
+type State = "starting" | "ringing" | "speaking" | "waiting_playback" | "listening" | "thinking" | "ended";
+
+export type OpenedVoice = { speaker: Speaker; kind: "cloned" | "stock"; notice?: string };
 
 export type CallSessionOptions = {
-  mode: "demo" | "user";
+  callId: string;
+  mode: CallMode;
+  userId: string | null;
   language: LanguageConfig;
   nickname: string | null;
+  notes: string | null;
+  reminderKind: ReminderKind | null;
+  reminderLabel: string | null;
   maxSeconds: number;
-  openSpeaker: () => Promise<Speaker>;
-  voiceKind: "cloned" | "stock";
+  /** Prepare while the phone rings; speak only after answer(). */
+  waitForAnswer: boolean;
+  openVoice: () => Promise<OpenedVoice>;
   transport: CallTransport;
   onEnd: (summary: CallSummary) => void;
 };
@@ -56,22 +84,40 @@ function median(xs: number[]): number | null {
   return Math.round(s[Math.floor((s.length - 1) / 2)] ?? 0);
 }
 
+const ringTimeoutMs = 45_000;
+const quietNudgeMs = 12_000;
+
 export class CallSession {
   private state: State = "starting";
   private readonly startedAt = performance.now();
   private listener: Listener | null = null;
   private speaker: Speaker | null = null;
+  private voiceKind: "cloned" | "stock" = "stock";
   private voiceFailed = false;
   private readonly turns: ChatTurn[] = [];
+  private readonly transcript: CallSummary["transcript"] = [];
   private readonly usage = emptyUsage();
+  private visionCostInr = 0;
   private readonly latencies: number[] = [];
   private userTurns = 0;
   private speechEndedAt: number | null = null;
-  private readonly abort = new AbortController();
+  private readonly callAbort = new AbortController();
+  private turnAbort = new AbortController();
   private timers: ReturnType<typeof setTimeout>[] = [];
+  private quietTimer: ReturnType<typeof setTimeout> | undefined;
   private wrapUpDue = false;
-  /** Once on, the meter, jokes and (later) dodge counting stay off for the rest of the call. */
   private gentle = false;
+  private readonly answers: AnswerScore[] = [];
+  private photoAsked = false;
+  private photoAskPending = false;
+  private photosChecked = 0;
+  private foodPhotoVerified = false;
+  private blockedSentences = 0;
+  /** Sentences sent in the current speaking turn, in order, for barge-in. */
+  private turnSentences: string[] = [];
+  private turnInterrupted = false;
+  private opener: Promise<ReplyResult> | null = null;
+  private readonly openerSentences: string[] = [];
   private readonly lines: FixedLines;
 
   /** Read through a getter so TypeScript doesn't narrow it across awaits. */
@@ -83,61 +129,111 @@ export class CallSession {
     const lines = fixedLines[opts.language.id as keyof typeof fixedLines];
     if (!lines) throw new Error(`No fixed lines for language ${opts.language.id}`);
     this.lines = lines;
-    this.turns.push({ role: "system", content: mummySystemPrompt({ language: opts.language, nickname: opts.nickname, demo: opts.mode === "demo" }) });
+    this.turns.push({
+      role: "system",
+      content: mummySystemPrompt({
+        language: opts.language,
+        nickname: opts.nickname,
+        demo: opts.mode === "demo",
+        notes: opts.notes,
+        reminderKind: opts.reminderKind,
+        reminderLabel: opts.reminderLabel,
+      }),
+    });
   }
 
-  /** Opens the sockets, speaks the fixed AI line, then Mummy's first question. */
+  /** Opens the sockets and writes the first line. Speaks now, or after answer() when ringing. */
   async start(): Promise<void> {
     const { language } = this.opts;
     if (!isSttLanguageCode(language.sttCode)) throw new Error(`Unsupported STT language ${language.sttCode}`);
     const sttCode = language.sttCode;
 
-    // Start the opener while the sockets open, so she speaks as soon as possible.
-    const openerTurns: ChatTurn[] = [...this.turns, { role: "user", content: openerInstruction }];
-    const openerSentences: string[] = [];
-    const opener = generateReply({ turns: openerTurns, onSentence: (s) => openerSentences.push(s), signal: this.abort.signal });
+    // Start the opener while the sockets open, so she speaks the moment the call is answered.
+    this.opener = generateReply({
+      turns: [...this.turns, { role: "user", content: openerInstruction }],
+      onSentence: (s) => this.openerSentences.push(s),
+      signal: this.callAbort.signal,
+      sessionId: this.opts.callId,
+    });
 
-    const [listener, speaker] = await Promise.allSettled([
+    const [listener, voice] = await Promise.allSettled([
       openListener({
         languageCode: sttCode,
         events: {
-          onPartial: (text) => this.state === "listening" && text && this.opts.transport.json({ t: "you_partial", text }),
+          onSpeechStart: () => this.clearQuietTimer(),
+          onPartial: (text) => {
+            if (this.state !== "listening" || !text) return;
+            this.clearQuietTimer();
+            this.opts.transport.json({ t: "you_partial", text });
+          },
           onSpeechEnd: () => {
             if (this.state === "listening") this.speechEndedAt = performance.now();
           },
           onFinal: (text) => void this.onUserFinal(text),
           onFatal: (reason) => {
-            if (this.state !== "ended") {
+            if (!this.ended) {
               console.error(`[call] listener failed: ${reason}`);
               void this.end("error");
             }
           },
         },
       }),
-      this.opts.openSpeaker(),
+      this.opts.openVoice(),
     ]);
     if (listener.status === "rejected") {
-      speaker.status === "fulfilled" && speaker.value.close();
+      if (voice.status === "fulfilled") voice.value.speaker.close();
       throw new Error(`Could not open the listener: ${String(listener.reason)}`);
     }
     this.listener = listener.value;
-    if (speaker.status === "fulfilled") this.speaker = speaker.value;
-    else this.markVoiceDown(speaker.reason);
+    if (voice.status === "fulfilled") {
+      this.speaker = voice.value.speaker;
+      this.voiceKind = voice.value.kind;
+      if (voice.value.notice) this.opts.transport.json({ t: "notice", text: voice.value.notice });
+    } else this.markVoiceDown(voice.reason);
+    if (this.ended) return;
 
-    this.opts.transport.json({ t: "connected", maxSeconds: this.opts.maxSeconds, voice: this.opts.voiceKind });
+    this.opts.transport.json({ t: "connected", maxSeconds: this.opts.maxSeconds, voice: this.voiceKind });
+    if (this.opts.waitForAnswer) {
+      this.state = "ringing";
+      this.opts.transport.json({ t: "ready" });
+      this.timers.push(setTimeout(() => void this.end("no_answer"), ringTimeoutMs));
+      return;
+    }
+    await this.begin();
+  }
 
+  /** The user tapped Answer. */
+  answer(): void {
+    if (this.state !== "ringing") return;
+    void this.begin();
+  }
+
+  private async begin(): Promise<void> {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    this.state = "speaking";
     const wrapAt = (this.opts.maxSeconds - limits.call.wrapUpBeforeEndSeconds) * 1000;
     this.timers.push(setTimeout(() => this.onWrapUpDue(), wrapAt));
     this.timers.push(setTimeout(() => void this.end("time_up"), (this.opts.maxSeconds + 10) * 1000));
 
-    this.state = "speaking";
-    // Fixed by code, never skipped, never generated.
-    await this.say(this.lines.aiDisclosure);
-    const first = await opener;
-    this.addLlmUsage(first);
-    const openerText = first.failed ? [this.lines.safeFallback] : openerSentences;
-    for (const s of openerText) await this.say(s);
-    this.turns.push({ role: "assistant", content: openerText.join(" ") });
+    this.turnSentences = [];
+    this.turnInterrupted = false;
+    // Fixed by code, never generated, never skippable.
+    await this.say(this.lines.aiDisclosure, { interruptible: false });
+    const first = this.opener ? await this.opener : null;
+    if (first) this.addLlmUsage(first);
+    const openerText = !first || first.failed ? [this.lines.safeFallback] : this.openerSentences;
+    const spoken: string[] = [];
+    for (const s of openerText) {
+      if (this.turnInterrupted || this.ended) break;
+      if (await this.say(s)) spoken.push(s);
+    }
+    if (this.turnInterrupted || this.ended) return;
+    if (spoken.length === 0) {
+      await this.say(this.lines.safeFallback);
+      spoken.push(this.lines.safeFallback);
+    }
+    this.rememberMummy(spoken);
     this.finishSpeaking();
   }
 
@@ -154,9 +250,51 @@ export class CallSession {
       void this.wrapUp();
       return;
     }
-    this.state = "listening";
-    this.speechEndedAt = null;
-    this.opts.transport.json({ t: "listening" });
+    this.startListening();
+  }
+
+  /** The user talked over Mummy. `heard` = sentences of this turn that finished playing. */
+  onBargeIn(heard: number): void {
+    if (this.state !== "speaking" && this.state !== "waiting_playback" && this.state !== "thinking") return;
+    if (!limits.call.bargeIn.enabled) return;
+    this.turnInterrupted = true;
+    this.turnAbort.abort();
+    this.turnAbort = new AbortController();
+    this.speaker?.cancel();
+    // A pending photo request survives: she asks after her next reply.
+    this.rememberMummy(this.turnSentences.slice(0, Math.max(0, heard)), true);
+    this.startListening();
+  }
+
+  async onPhoto(dataUrl: string): Promise<void> {
+    if (this.ended || this.state === "ringing" || this.state === "starting" || this.photosChecked >= 2) return;
+    if (!validPhotoDataUrl(dataUrl)) {
+      this.opts.transport.json({ t: "notice", text: "That photo didn't come through. Try again with a smaller photo." });
+      return;
+    }
+    this.photosChecked += 1;
+    this.clearQuietTimer();
+    this.state = "thinking";
+    this.opts.transport.json({ t: "thinking" });
+    let note: string;
+    try {
+      const r = await checkPlate(dataUrl);
+      this.visionCostInr += r.costInr;
+      const p = r.plate;
+      const isFood = p.is_food && p.confidence >= 0.6;
+      if (isFood) this.foodPhotoVerified = true;
+      this.opts.transport.json({ t: "photo_result", isFood, dish: p.dish });
+      note = isFood
+        ? `[I sent a photo of my plate. It shows: ${p.dish} (${p.state.replace("_", " ")}).]`
+        : `[I sent a photo, but it isn't food. It shows: ${p.dish}.]`;
+    } catch (err) {
+      console.error(`[call] photo check failed: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
+      this.opts.transport.json({ t: "notice", text: "Couldn't check the photo right now." });
+      note = "[I tried to send a photo of my plate but it didn't go through.]";
+    }
+    if (this.ended) return;
+    this.transcript.push({ who: "you", text: "(sent a photo)" });
+    await this.respond(note, performance.now());
   }
 
   hangup(): void {
@@ -168,84 +306,168 @@ export class CallSession {
     void this.end("hangup", { notify: false });
   }
 
+  private startListening(): void {
+    if (this.ended) return;
+    this.state = "listening";
+    this.speechEndedAt = null;
+    this.opts.transport.json({ t: "listening" });
+    this.clearQuietTimer();
+    this.quietTimer = setTimeout(() => void this.nudge(), quietNudgeMs);
+  }
+
+  private clearQuietTimer(): void {
+    clearTimeout(this.quietTimer);
+    this.quietTimer = undefined;
+  }
+
+  /** Long silence: ask once if they're there. */
+  private async nudge(): Promise<void> {
+    if (this.state !== "listening") return;
+    this.state = "speaking";
+    this.turnSentences = [];
+    this.turnInterrupted = false;
+    await this.say(this.lines.stillThere);
+    this.finishSpeaking();
+  }
+
+  private enterGentle(): void {
+    if (this.gentle) return;
+    this.gentle = true;
+    this.photoAskPending = false;
+    // Added by code, not chosen by the model.
+    this.turns.push({ role: "system", content: gentleRule });
+    this.opts.transport.json({ t: "gentle", helplineName: teleManas.name, numbers: [teleManas.shortNumber, teleManas.tollFree] });
+  }
+
   private async onUserFinal(text: string): Promise<void> {
     const said = text.trim();
     if (this.state !== "listening" || said.length === 0) return;
+    this.clearQuietTimer();
     this.state = "thinking";
     this.userTurns += 1;
-    // Sarvam's speech_end fires after the silence window, so the caller's last word was that much earlier.
     const t0 = (this.speechEndedAt ?? performance.now()) - limits.call.silenceWindowMs;
     this.opts.transport.json({ t: "you_final", text: said });
     this.opts.transport.json({ t: "thinking" });
-    this.turns.push({ role: "user", content: said });
+    this.transcript.push({ who: "you", text: said });
+
+    if (soundsLikeGentle(said)) this.enterGentle();
 
     // Bahana Meter runs alongside the reply, so it adds no delay.
-    const lastAsked = [...this.turns].reverse().find((t) => t.role === "assistant")?.content ?? "Khaana khaya?";
-    void this.runMeter(lastAsked, said);
+    if (!this.gentle) {
+      const lastAsked = [...this.turns].reverse().find((t) => t.role === "assistant")?.content ?? "Khaana khaya?";
+      void this.runMeter(lastAsked, said);
+    }
+    await this.respond(said, t0);
+  }
 
-    // Speak each sentence as soon as it's complete, in order.
+  /** Generates and speaks a reply to `userContent`, sentence by sentence. */
+  private async respond(userContent: string, t0: number): Promise<void> {
+    this.turns.push({ role: "user", content: userContent });
+    this.turnSentences = [];
+    this.turnInterrupted = false;
+    const signal = this.turnAbort.signal;
     let chain = Promise.resolve();
     let firstAudioLogged = false;
     const spoken: string[] = [];
+    const markFirstAudio = () => {
+      if (!firstAudioLogged) {
+        firstAudioLogged = true;
+        this.latencies.push(performance.now() - t0);
+      }
+    };
     const result = await generateReply({
       turns: this.turns,
-      signal: this.abort.signal,
+      signal,
+      sessionId: this.opts.callId,
       onSentence: (s) => {
         chain = chain.then(async () => {
-          if (this.ended) return;
+          if (this.ended || this.turnInterrupted) return;
           this.state = "speaking";
-          await this.say(s, () => {
-            if (!firstAudioLogged) {
-              firstAudioLogged = true;
-              this.latencies.push(performance.now() - t0);
-            }
-          });
-          spoken.push(s);
+          if (await this.say(s, { onFirstAudio: markFirstAudio })) spoken.push(s);
         });
       },
     });
     await chain;
     if (this.ended) return;
     this.addLlmUsage(result);
-    if (result.failed) {
+    if (this.turnInterrupted) return;
+    if (result.failed || spoken.length === 0) {
       this.state = "speaking";
-      await this.say(this.lines.safeFallback, () => {
-        if (!firstAudioLogged) {
-          firstAudioLogged = true;
-          this.latencies.push(performance.now() - t0);
-        }
-      });
+      await this.say(this.lines.safeFallback, { onFirstAudio: markFirstAudio });
       spoken.push(this.lines.safeFallback);
     }
-    // Only what was actually said goes into the history.
-    this.turns.push({ role: "assistant", content: spoken.join(" ") });
+    if (this.turnInterrupted || this.ended) return;
+    // The meter usually finishes while she is still speaking; ask for the photo now if it scored high.
+    if (this.photoAskPending && !this.gentle) {
+      this.photoAskPending = false;
+      this.photoAsked = true;
+      if (await this.say(this.lines.askPhoto)) spoken.push(this.lines.askPhoto);
+      this.opts.transport.json({ t: "ask_photo" });
+    }
+    if (this.turnInterrupted || this.ended) return;
+    this.rememberMummy(spoken);
     this.finishSpeaking();
   }
 
-  /** Sends one sentence: caption first, then audio. Falls back to captions only if the voice fails. */
-  private async say(text: string, onFirstAudio?: () => void): Promise<void> {
-    if (this.state === "ended") return;
+  private rememberMummy(sentences: string[], interrupted = false): void {
+    const text = sentences.join(" ").trim();
+    this.turns.push({ role: "assistant", content: interrupted ? `${text}${text ? " " : ""}(interrupted)` : text });
+    if (text) this.transcript.push({ who: "mummy", text });
+  }
+
+  private async runMeter(question: string, reply: string): Promise<void> {
+    try {
+      const r = await scoreReply({ question, reply });
+      this.usage.prismTokens += r.inputTokens;
+      if (this.ended || this.gentle) return;
+      if (r.gentle) {
+        this.enterGentle();
+        return;
+      }
+      this.answers.push({ excuse: r.excuse, status: r.status });
+      this.opts.transport.json({ t: "meter", excuse: r.excuse, status: r.status });
+      if (r.excuse >= excuseThreshold && !this.photoAsked && !this.foodPhotoVerified) this.photoAskPending = true;
+    } catch (err) {
+      // The meter is optional; the call goes on without it.
+      console.error(`[call] meter failed: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
+    }
+  }
+
+  /**
+   * Sends one sentence: hard-limit check, caption, then audio. Returns false if
+   * it was blocked. Falls back to captions only if the voice fails.
+   */
+  private async say(text: string, opts: { onFirstAudio?: () => void; interruptible?: boolean } = {}): Promise<boolean> {
+    if (this.ended) return false;
+    const broken = hardLimitBroken(text);
+    if (broken) {
+      this.blockedSentences += 1;
+      console.warn(`[call] blocked a sentence (${broken})`);
+      return false;
+    }
     const sampleRate = this.speaker?.sampleRate ?? 22_050;
-    this.opts.transport.json({ t: "speak_start", text, sampleRate });
-    if (!this.speaker || this.voiceFailed) return;
+    this.turnSentences.push(text);
+    this.opts.transport.json({ t: "speak_start", text, sampleRate, interruptible: opts.interruptible ?? true });
+    if (!this.speaker || this.voiceFailed) return true;
     this.usage.ttsChars += text.length;
     let first = true;
     try {
       await this.speaker.speak(text, (pcm) => {
-        if (this.state === "ended") return;
+        if (this.ended || this.turnInterrupted) return;
         if (first) {
           first = false;
-          onFirstAudio?.();
+          opts.onFirstAudio?.();
         }
         this.opts.transport.audio(pcm);
       });
     } catch (err) {
       this.markVoiceDown(err);
     }
+    return true;
   }
 
   private finishSpeaking(): void {
-    if (this.state === "ended") return;
+    if (this.ended || this.turnInterrupted) return;
     this.state = "waiting_playback";
     this.opts.transport.json({ t: "speak_end" });
   }
@@ -263,37 +485,16 @@ export class CallSession {
   }
 
   private async wrapUp(): Promise<void> {
-    if (this.state === "ended") return;
+    if (this.ended) return;
     this.wrapUpDue = false;
+    this.clearQuietTimer();
     this.state = "speaking";
-    await this.say(this.lines.timeUp);
+    this.turnSentences = [];
+    this.turnInterrupted = false;
+    await this.say(this.lines.timeUp, { interruptible: false });
     this.finishSpeaking();
     // Give the browser time to play the line, then end.
     this.timers.push(setTimeout(() => void this.end("time_up"), 6000));
-  }
-
-  private async runMeter(question: string, reply: string): Promise<void> {
-    if (this.gentle) return;
-    try {
-      const r = await scoreReply({ question, reply });
-      this.usage.prismTokens += r.inputTokens;
-      if (this.ended || this.gentle) return;
-      if (r.gentle) {
-        this.gentle = true;
-        // Steer every reply from now on. The rule is added by code, not chosen by the model.
-        this.turns.push({
-          role: "system",
-          content:
-            "The child may not be okay. From now on: no jokes, no teasing, no scolding about food. Be gentle and brief, say you care, and encourage them to talk to someone they trust. Do not give medical advice.",
-        });
-        this.opts.transport.json({ t: "gentle", helplineName: teleManas.name, numbers: [teleManas.shortNumber, teleManas.tollFree] });
-        return;
-      }
-      this.opts.transport.json({ t: "meter", excuse: r.excuse, status: r.status });
-    } catch (err) {
-      // The meter is optional; the call goes on without it.
-      console.error(`[call] meter failed: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
-    }
   }
 
   private addLlmUsage(r: { inputTokens: number; outputTokens: number }): void {
@@ -302,30 +503,51 @@ export class CallSession {
   }
 
   private async end(reason: EndReason, opts: { notify: boolean } = { notify: true }): Promise<void> {
-    if (this.state === "ended") return;
+    if (this.ended) return;
+    const answered = this.state !== "ringing" && this.state !== "starting";
     this.state = "ended";
-    this.abort.abort();
+    this.callAbort.abort();
+    this.turnAbort.abort();
+    this.clearQuietTimer();
     for (const t of this.timers) clearTimeout(t);
     this.listener?.close();
     this.speaker?.close();
     if (opts.notify) {
       const text =
-        reason === "time_up" ? "The call has ended." : reason === "error" ? "The call dropped on our side. Please try again in a few minutes." : "You hung up.";
+        reason === "time_up"
+          ? "The call has ended."
+          : reason === "no_answer"
+            ? "Missed call from Mummy (AI)."
+            : reason === "error"
+              ? "The call dropped on our side. Please try again in a few minutes."
+              : "You hung up.";
       this.opts.transport.json({ t: "ended", reason, text });
       this.opts.transport.close(1000, reason);
     }
-    const summary: CallSummary = {
+    const flags = { gentle: this.gentle, foodPhotoVerified: this.foodPhotoVerified };
+    this.opts.onEnd({
+      callId: this.opts.callId,
       mode: this.opts.mode,
+      userId: this.opts.userId,
       language: this.opts.language.id,
-      endReason: reason,
+      voiceKind: this.voiceKind,
+      endReason: answered || reason === "error" ? reason : "no_answer",
       durationSeconds: Math.round((performance.now() - this.startedAt) / 1000),
       userTurns: this.userTurns,
       replyLatenciesMs: this.latencies.map(Math.round),
       medianReplyLatencyMs: median(this.latencies),
       usage: { ...this.usage, sttSeconds: Math.round(this.usage.sttSeconds) },
-      costInr: Number(costInr(this.usage).toFixed(3)),
+      visionCostInr: this.visionCostInr,
+      costInr: Number((costInr(this.usage) + this.visionCostInr).toFixed(3)),
       voiceFailed: this.voiceFailed,
-    };
-    this.opts.onEnd(summary);
+      answers: [...this.answers],
+      gentle: this.gentle,
+      foodPhotoVerified: this.foodPhotoVerified,
+      photoChecked: this.photosChecked > 0,
+      dodged: callWasDodge(this.answers, flags),
+      result: callResult(this.answers, flags),
+      blockedSentences: this.blockedSentences,
+      transcript: [...this.transcript],
+    });
   }
 }

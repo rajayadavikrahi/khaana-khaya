@@ -12,6 +12,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, lazy: () => import("./app/HomePage").then((m) => ({ Component: m.HomePage })) },
       { path: "mummy", lazy: () => import("./app/MummyPage").then((m) => ({ Component: m.MummyPage })) },
+      { path: "call", lazy: () => import("./app/CallPage").then((m) => ({ Component: m.CallPage })) },
     ],
   },
   { path: "/m/:token", lazy: () => import("./mummy/MummySetup").then((m) => ({ Component: m.MummySetup })) },
