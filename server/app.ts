@@ -1,5 +1,9 @@
 import { Hono } from "hono";
+import { auth } from "./auth";
+import { env } from "./env";
 import { bahanaRoutes } from "./routes/bahana";
+import { meRoutes } from "./routes/me";
+import { mummyLinkRoutes } from "./routes/mummy-link";
 import { callRoutes } from "./routes/call";
 import { spikeRoutes } from "./routes/spike";
 import { MissingEnvError, envGroups, groupReady, type EnvGroup } from "./env";
@@ -34,5 +38,12 @@ app.get("/health", (c) => {
 app.route("/spike", spikeRoutes);
 app.route("/call", callRoutes);
 app.route("/bahana", bahanaRoutes);
+app.route("/me", meRoutes);
+app.route("/m", mummyLinkRoutes);
+
+app.on(["GET", "POST"], "/auth/*", (c) => auth().handler(c.req.raw));
+
+/** Public VAPID key so browsers can subscribe to push. */
+app.get("/push/key", (c) => c.json({ key: env("push").VAPID_PUBLIC_KEY }));
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

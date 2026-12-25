@@ -17,7 +17,11 @@
     "test:call": "bun scripts/test-call.ts",
     "screens": "bun tests/screens.ts",
     "test:browser-call": "bun tests/browser-call.ts",
-    "vercel:env": "bun scripts/vercel-env.ts"
+    "vercel:env": "bun scripts/vercel-env.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun scripts/db-migrate.ts",
+    "test:mummy-flow": "bun tests/mummy-flow.ts",
+    "make:prompts": "bun scripts/make-prompts.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^5.3.1",

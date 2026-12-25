@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { NavLink, Outlet, useOutletContext } from "react-router";
+import { z } from "zod";
+import { BrandMark } from "../components/BrandMark";
+import { ThemeToggle } from "../components/ThemeToggle";
+import { api } from "../lib/api";
+import { authClient } from "../lib/auth-client";
+import { meSchema, type AppContext, type Me } from "./me";
+
+export function useApp(): AppContext {
+  return useOutletContext<AppContext>();
+}
+
+function Frame({ children, nav = false }: { children: ReactNode; nav?: boolean }) {
+  const link = ({ isActive }: { isActive: boolean }) => `px-3 py-2 ${isActive ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`;
+  return (
+    <div className="min-h-dvh bg-bg text-fg">
+      <a href="#app-main" className="skip-link">
+        Skip to content
+      </a>
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <a href="/" className="flex items-center gap-2 font-medium">
+            <BrandMark size={26} />
+            <span className="hidden sm:inline">Khaana Khaya?</span>
+          </a>
+          {nav && (
+            <nav aria-label="App" className="flex text-[0.9375rem]">
+              <NavLink to="/app" end className={link}>
+                Home
+              </NavLink>
+              <NavLink to="/app/history" className={link}>
+                History
+              </NavLink>
+              <NavLink to="/app/settings" className={link}>
+                Settings
+              </NavLink>
+            </nav>
+          )}
+          <ThemeToggle />
+        </div>
+      </header>
+      <main id="app-main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 outline-none">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function SignIn() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Frame>
+      <p className="label">Sign in</p>
+      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Set up your Mummy.</h1>
+      <p className="mt-4 max-w-[46ch] text-fg-muted">
+        Sign in with Google to set reminders and send Mummy her private setup link. Khaana Khaya is for adults 18 and over.
+      </p>
+      <button
+        type="button"
+        className="btn btn-haldi mt-8 min-h-14 px-6 text-lead"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError(null);
+          void authClient.signIn.social({ provider: "google", callbackURL: "/app" }).then((r) => {
+            if (r.error) {
+              setBusy(false);
+              setError("Google sign-in didn't start. Please try again.");
+            }
+          });
+        }}
+      >
+        {busy ? "Opening Google…" : "Continue with Google"}
+      </button>
+      {error && (
+        <p role="alert" className="mt-3">
+          {error}
+        </p>
+      )}
+      <p className="mt-6 max-w-[50ch] text-small text-fg-muted">
+        We only use your name and email to sign you in. Call audio is never stored, and you can delete your account from Settings at any time.
+      </p>
+    </Frame>
+  );
+}
+
+function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
+  const [firstName, setFirstName] = useState(me.user.name.split(" ")[0] ?? "");
+  const [adult, setAdult] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!adult) {
+      setError("Khaana Khaya is only for adults. Tick the box if you are 18 or older.");
+      return;
+    }
+    setBusy(true);
+    const r = await api("/api/me/adult", z.object({ ok: z.literal(true) }), {
+      body: { confirm: true, firstName: firstName.trim(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    });
+    setBusy(false);
+    if (r.ok) await onDone();
+    else setError(r.message);
+  };
+  return (
+    <Frame>
+      <p className="label">One thing first</p>
+      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Hi {me.user.name.split(" ")[0]}.</h1>
+      <form onSubmit={(e) => void submit(e)} className="mt-8 max-w-md" noValidate>
+        <label htmlFor="first-name" className="block">
+          What does Mummy call you?
+        </label>
+        <input
+          id="first-name"
+          value={firstName}
+          onChange={(e) => setFirstName(e.target.value)}
+          maxLength={40}
+          required
+          className="mt-2 block min-h-12 w-full border border-line-strong bg-bg px-3"
+        />
+        <p className="mt-1 text-small text-fg-muted">She can give a nickname later. This is what her setup page calls you.</p>
+        <label className="mt-6 flex items-start gap-3">
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 size-5 accent-[#f5b400]" />
+          <span>I am 18 or older.</span>
+        </label>
+        {error && (
+          <p role="alert" className="mt-4">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-haldi mt-6" disabled={busy || firstName.trim().length === 0}>
+          {busy ? "Saving…" : "Continue"}
+        </button>
+      </form>
+    </Frame>
+  );
+}
+
+export function AppShell() {
+  const session = authClient.useSession();
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const r = await api("/api/me", meSchema);
+    if (r.ok) {
+      setMe(r.data);
+      setError(null);
+    } else if (r.status !== 401) setError(r.message);
+  }, []);
+
+  useEffect(() => {
+    if (session.data) void reload();
+  }, [session.data, reload]);
+
+  if (session.isPending || (session.data && !me && !error)) {
+    return (
+      <Frame>
+        <p role="status" className="text-fg-muted">
+          Loading…
+        </p>
+      </Frame>
+    );
+  }
+  if (!session.data) return <SignIn />;
+  if (error || !me) {
+    return (
+      <Frame>
+        <p role="alert">{error ?? "Couldn't load your account."}</p>
+        <button type="button" className="btn btn-line mt-4" onClick={() => void reload()}>
+          Try again
+        </button>
+      </Frame>
+    );
+  }
+  if (!me.adultConfirmed) return <AdultGate me={me} onDone={reload} />;
+  return (
+    <Frame nav>
+      <Outlet context={{ me, reload } satisfies AppContext} />
+    </Frame>
+  );
+}

@@ -1,0 +1,24 @@
+import { Ratelimit } from "@upstash/ratelimit";
+import { redis } from "../redis";
+
+/** Named daily limits for costly actions. Keys are per user, per Mummy link or per IP. */
+const perDay = {
+  consent: 12,
+  clone: 6,
+  preview: 15,
+  notesChunk: 20,
+  notesExtract: 8,
+  photo: 10,
+  apiPerIp: 600,
+} as const;
+
+const cache = new Map<string, Ratelimit>();
+
+export async function allow(name: keyof typeof perDay, key: string): Promise<boolean> {
+  let rl = cache.get(name);
+  if (!rl) {
+    rl = new Ratelimit({ redis: redis(), limiter: Ratelimit.fixedWindow(perDay[name], "1 d"), prefix: `rl:${name}` });
+    cache.set(name, rl);
+  }
+  return (await rl.limit(key)).success;
+}

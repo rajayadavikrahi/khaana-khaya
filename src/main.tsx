@@ -2,12 +2,21 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router";
 import { LandingPage } from "./landing/LandingPage";
-import { SpikeWsPage } from "./pages/SpikeWsPage";
 import "./index.css";
 
 const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
-  { path: "/spike/ws", element: <SpikeWsPage /> },
+  {
+    path: "/app",
+    lazy: () => import("./app/AppShell").then((m) => ({ Component: m.AppShell })),
+    children: [
+      { index: true, lazy: () => import("./app/HomePage").then((m) => ({ Component: m.HomePage })) },
+      { path: "mummy", lazy: () => import("./app/MummyPage").then((m) => ({ Component: m.MummyPage })) },
+    ],
+  },
+  { path: "/m/:token", lazy: () => import("./mummy/MummySetup").then((m) => ({ Component: m.MummySetup })) },
+  { path: "/spike/ws", lazy: () => import("./pages/SpikeWsPage").then((m) => ({ Component: m.SpikeWsPage })) },
+  { path: "*", lazy: () => import("./pages/NotFound").then((m) => ({ Component: m.NotFound })) },
 ]);
 
 const rootElement = document.getElementById("root");

@@ -1,0 +1,100 @@
+/**
+ * bun run test:mummy-flow [base-url]
+ *
+ * Runs Mummy's whole setup through the real API with a synthetic voice:
+ * consent (with the code), voice clone, preview, notes, dodge alert, delete
+ * (confirmed on Sarvam), then removes the test user. Costs about ₹1.
+ */
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import type { SarvamAI } from "sarvamai";
+import { db, schema } from "../server/db/client";
+import { createMummyLink } from "../server/mummy/link";
+import { sarvam } from "../server/sarvam/client";
+
+const base = process.argv[2] ?? "http://localhost:5173";
+const origin = new URL(base).origin;
+const headers = { "content-type": "application/json", origin, "x-real-ip": `mummy-test-${randomUUID().slice(0, 6)}` };
+
+async function say(text: string, speaker = "roopa_hi_companion"): Promise<string> {
+  const r = await sarvam().textToSpeech.convert({
+    text,
+    language_code: "hi-IN",
+    speaker: speaker as SarvamAI.TextToSpeechSpeaker,
+    model: "bulbul:v4-flash",
+    speech_sample_rate: 16_000,
+    output_audio_codec: "linear16",
+  });
+  return Buffer.from(r.audios.join(""), "base64").toString("base64");
+}
+
+async function post(path: string, body: unknown): Promise<{ status: number; json: unknown }> {
+  const r = await fetch(`${base}/api/m/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  const type = r.headers.get("content-type") ?? "";
+  return { status: r.status, json: type.includes("json") ? await r.json() : { bytes: (await r.arrayBuffer()).byteLength } };
+}
+
+const userId = `test-${randomUUID()}`;
+let failed = false;
+const check = (ok: boolean, label: string, extra?: unknown) => {
+  console.log(`${ok ? "✅" : "❌"} ${label}${extra === undefined ? "" : ` ${JSON.stringify(extra).slice(0, 200)}`}`);
+  if (!ok) failed = true;
+};
+
+await db().insert(schema.user).values({ id: userId, name: "Rohan Test", email: `${userId}@example.invalid`, emailVerified: true });
+await db().insert(schema.profile).values({ userId, adultConfirmedAt: new Date(), firstName: "Rohan" });
+try {
+  const link = await createMummyLink(userId, "hi");
+  const token = link.url.split("/m/")[1] ?? "";
+  check(token.length > 20, "private link created");
+
+  const st = await fetch(`${base}/api/m/${token}/state`, { headers });
+  check(st.status === 200, "state loads", await st.json());
+
+  const ch = await post(`${token}/challenge`, { name: "सुनीता" });
+  const sentence = (ch.json as { sentence?: string }).sentence ?? "";
+  check(ch.status === 200 && /\d\d/.test(sentence), "challenge with a code", sentence);
+
+  // A wrong code must fail.
+  const wrong = await post(`${token}/consent`, { name: "सुनीता", pcm: await say(sentence.replace(/\d\d/, "12")) });
+  check(wrong.status === 422, "consent with the wrong code is refused", wrong.json);
+
+  const ch2 = await post(`${token}/challenge`, { name: "सुनीता" });
+  const sentence2 = (ch2.json as { sentence?: string }).sentence ?? "";
+  const ok = await post(`${token}/consent`, { name: "सुनीता", pcm: await say(sentence2) });
+  check(ok.status === 200, "consent with the right code passes", ok.json);
+
+  const lines = await say("बेटा, आज मैंने राजमा चावल बनाया है। तुम भी time पे खाना खाया करो, और पानी पीना मत भूलना। मैं रोज़ याद दिलाऊँगी।");
+  const voice = await post(`${token}/voice`, { pcm: lines });
+  check(voice.status === 200, "voice cloned", voice.json);
+
+  const preview = await post(`${token}/preview`, {});
+  check(preview.status === 200 && ((preview.json as { bytes?: number }).bytes ?? 0) > 10_000, "preview audio", preview.json);
+
+  const talk = await say("उसको हम चिंटू बुलाते हैं। वो पानी बिल्कुल नहीं पीता, और नाश्ता छोड़ देता है। राजमा चावल बहुत पसंद है, करेला नहीं खाता। दोपहर डेढ़ बजे याद दिलाना।");
+  const chunk = await post(`${token}/notes/chunk`, { pcm: talk });
+  const text = (chunk.json as { text?: string }).text ?? "";
+  check(chunk.status === 200 && text.length > 10, "notes transcribed", text);
+  const ex = await post(`${token}/notes/extract`, { transcript: text });
+  check(ex.status === 200, "notes extracted", ex.json);
+  const conf = await post(`${token}/notes/confirm`, { notes: (ex.json as { notes: unknown }).notes });
+  check(conf.status === 200, "notes confirmed");
+
+  const dodge = await post(`${token}/dodge-alert`, { agree: true, subscription: null });
+  check(dodge.status === 200, "dodge alert agreed");
+
+  const pause = await post(`${token}/pause`, { paused: true });
+  check(pause.status === 200, "voice paused");
+
+  const del = await post(`${token}/delete-voice`, {});
+  check(del.status === 200 && (del.json as { sarvamConfirmed?: boolean }).sarvamConfirmed === true, "voice deleted, Sarvam confirms 404", del.json);
+  const [after] = await db().select().from(schema.mummy).where(eq(schema.mummy.userId, userId));
+  check(after?.sarvamVoiceIdSealed === null && after.voiceSampleSealed === null, "voice and sample gone from our database");
+
+  const bad = await fetch(`${base}/api/m/not-a-real-token-xxxxxxxxxxxx/state`);
+  check(bad.status === 404, "unknown link is refused");
+} finally {
+  await db().delete(schema.user).where(eq(schema.user.id, userId));
+  console.log("🧹 test user removed");
+}
+process.exit(failed ? 1 : 0);
