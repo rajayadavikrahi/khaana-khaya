@@ -25,12 +25,19 @@ export function heedeo(): Heedeo | null {
     secretKey: key,
     path: heedeoPath,
     // Vercel sets x-real-ip / x-forwarded-for itself.
-    clientIp: (req) => req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+    clientIp: (req) =>
+      req.headers.get("x-real-ip") ??
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      // Local development only: Vite's proxy sets no client address.
+      (/localhost|127\.0\.0\.1/.test(env("app").APP_URL) ? "127.0.0.1" : null),
   });
   return client;
 }
 
 const deviceHashOf = (id: string) => createHmac("sha256", env("encryption").DATA_ENCRYPTION_KEY).update(`device:${id}`).digest("hex");
+
+/** Heedeo reasons that mean "this person already had a trial" or "this is not a person". */
+const repeatReasons = ["probable_match", "many_identities", "repeat_action", "alias_of_existing", "related_identities", "confirmed_abuse", "listed_block", "disposable_email", "automation"] as const;
 
 export type TrialCheck = { blocked: string | null; checked: boolean };
 
@@ -49,7 +56,8 @@ export async function checkTrial(opts: { user: { id: string; email: string }; de
     const v = await h.evaluate({ token: opts.token, action: "trial_start", email: opts.user.email, userId: opts.user.id, request: opts.request });
     if (v.error) await logError("heedeo", `${v.error.code}${v.error.apiCode ? ` ${v.error.apiCode}` : ""}`);
     visitorId = v.visitorId ?? visitorId;
-    if (v.flagged && !v.trusted) blocked = "heedeo";
+    // Refuse the trial for a repeat person or a bot, never for a VPN or network alone.
+    if (v.flagged && !v.trusted && v.has(...repeatReasons)) blocked = "heedeo";
     console.log(`[trial] ${JSON.stringify(v.toLog())}`);
   }
 
