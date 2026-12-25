@@ -210,7 +210,7 @@ async function ensureMummyAgent(userId: string, languageId: string, maxSeconds: 
 
 const VERIFY_AGENT_KEY = "phone:verify-agent:v1";
 
-async function ensureVerifyAgent(): Promise<string> {
+export async function ensureVerifyAgent(): Promise<string> {
   const cached = await redis().get<string>(VERIFY_AGENT_KEY);
   if (cached) return cached;
   const { agent_id } = await bolna.createAgent(
