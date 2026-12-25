@@ -82,7 +82,7 @@ function SundayNote() {
           </label>
           <textarea id="sunday-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={5} className="mt-4 block w-full border border-line-strong bg-bg p-3" />
           <div className="mt-3 flex flex-wrap gap-3">
-            <a className="btn btn-haldi" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
               Send on WhatsApp
             </a>
             {data.canNotifyMummy && (
@@ -140,7 +140,7 @@ export function HomePage() {
             </Link>
           )}
         </div>
-        <Link to="/app/call?mode=now" className="btn btn-haldi min-h-14 px-6 text-lead">
+        <Link to="/app/call?mode=now" className="btn btn-primary min-h-14 px-6 text-lead">
           Call me now
         </Link>
       </div>
@@ -151,7 +151,7 @@ export function HomePage() {
             {home.dodges} dodges today.{home.mummyAlerted ? " The real Mummy has been told." : ""}
           </p>
           {home.mummyPhone ? (
-            <a href={`tel:${home.mummyPhone.replace(/[^0-9+]/g, "")}`} className="btn btn-haldi mt-3">
+            <a href={`tel:${home.mummyPhone.replace(/[^0-9+]/g, "")}`} className="btn btn-primary mt-3">
               Call Mummy now
             </a>
           ) : (
@@ -200,7 +200,7 @@ export function HomePage() {
         <section className="mt-8 border border-line p-5">
           <h2 className="text-h3 font-light">Mummy isn't set up yet.</h2>
           <p className="mt-2 text-fg-muted">Send her the private link, or use the stock AI voice. Calls use the stock voice until then.</p>
-          <Link to="/app/mummy" className="btn btn-haldi mt-4">
+          <Link to="/app/mummy" className="btn btn-primary mt-4">
             Set up Mummy
           </Link>
         </section>

@@ -10,9 +10,13 @@ import { BrandMark } from "../components/BrandMark";
  */
 type Lang = "hi" | "en";
 
-export function Phone({ answerRef }: { answerRef?: RefObject<HTMLButtonElement | null> }) {
+export function Phone({ answerRef, onMeter }: { answerRef?: RefObject<HTMLButtonElement | null>; onMeter?: (excuse: number | null) => void }) {
   const [lang, setLang] = useState<Lang>("hi");
   const { state, answer, hangup, toggleMute, reset, sendPhoto } = useCall({ kind: "demo", lang });
+  const excuse = state.meter?.excuse ?? null;
+  useEffect(() => {
+    if (excuse !== null) onMeter?.(excuse);
+  }, [excuse, onMeter]);
   const [declined, setDeclined] = useState(false);
   const ringing = state.phase === "idle" && !declined;
 
@@ -31,7 +35,7 @@ export function Phone({ answerRef }: { answerRef?: RefObject<HTMLButtonElement |
             <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a8adb5]">Missed call</p>
             <p className="mt-3 text-[1.75rem] font-light">Mummy (AI)</p>
             <p className="mt-2 max-w-[22ch] text-[#c9cdd2]">She will call again. She always does.</p>
-            <button type="button" onClick={() => setDeclined(false)} className="btn btn-haldi mt-8">
+            <button type="button" onClick={() => setDeclined(false)} className="btn btn-primary mt-8">
               Call her back
             </button>
           </div>

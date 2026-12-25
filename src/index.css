@@ -16,47 +16,65 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Brand colours (fixed by the brief):
- * ink #111214 · white · thali steel #E6E8EB · haldi #F5B400 (always with ink text)
- * mirchi #D92D20 only for excuses · hara #138A4B only for "eaten".
+ * Neel and Haldi: indigo and turmeric, the classic Indian block-print pair.
+ * neel #2E3BE0 is the brand colour (white text on it passes WCAG AA);
+ * haldi #F5B400 is the highlight, always with ink text; thali steel for metal;
+ * mirchi only for excuses, hara only for "eaten".
  */
 :root {
-  --ink: #111214;
+  --ink: #0a0f2c;
   --white: #ffffff;
-  --steel: #e6e8eb;
+  --steel: #e7e9ee;
+  --neel: #2e3be0;
+  --neel-strong: #2330c2;
+  --neel-soft: #eef0ff;
+  --neel-line: #d9ddff;
   --haldi: #f5b400;
-  --mirchi: #d92d20;
-  --hara: #138a4b;
+  --mirchi: #e0352b;
+  --hara: #12a15a;
 
   /* Semantic tokens: light */
   --bg: var(--white);
   --fg: var(--ink);
-  --fg-muted: #4b5058;
-  --surface: #f5f6f7;
-  --line: var(--steel);
-  --line-strong: #c9cdd2;
-  --paper: #fffdf7;
-  --mirchi-text: #b42318;
-  --hara-text: #0f7a41;
+  --fg-muted: #4a5070;
+  --surface: #f6f7fb;
+  --line: #e4e6ef;
+  --line-strong: #c7cbdc;
+  --paper: #ffffff;
+  --accent: var(--neel);
+  --accent-text: var(--neel);
+  --accent-soft: var(--neel-soft);
+  --mirchi-text: #c0281f;
+  --hara-text: #0b7a42;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: var(--ink);
-  --fg: #f2f3f5;
-  --fg-muted: #a8adb5;
-  --surface: #1a1c1f;
-  --line: #2b2e33;
-  --line-strong: #3d4148;
-  --paper: #1f2124;
+  --bg: #070a1f;
+  --fg: #edf0ff;
+  --fg-muted: #a3aad6;
+  --surface: #0f1435;
+  --line: #1f2650;
+  --line-strong: #323b70;
+  --paper: #0f1435;
+  --accent: #4f5cff;
+  --accent-text: #9aa4ff;
+  --accent-soft: #151c48;
   --mirchi-text: #ff7a6e;
-  --hara-text: #4cc98a;
+  --hara-text: #4cd38f;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-ink: var(--ink);
   --color-steel: var(--steel);
+  --color-neel: var(--neel);
+  --color-neel-strong: var(--neel-strong);
+  --color-neel-soft: var(--neel-soft);
+  --color-neel-line: var(--neel-line);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
   --color-haldi: var(--haldi);
   --color-mirchi: var(--mirchi);
   --color-hara: var(--hara);
@@ -151,6 +169,14 @@
   .btn-haldi:hover {
     background: #ffc21a;
   }
+  /* Primary action: neel with white text. */
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .btn-primary:hover {
+    background: var(--neel-strong);
+  }
   .btn-line {
     border-color: var(--line-strong);
     color: var(--fg);
@@ -172,6 +198,10 @@
   }
 }
 
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
 @keyframes ring-shake {
   0%, 60%, 100% { transform: rotate(0deg); }
   5%, 15%, 25%, 35%, 45% { transform: rotate(-2.2deg); }

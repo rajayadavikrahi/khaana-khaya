@@ -65,7 +65,7 @@ function SignIn() {
       </p>
       <button
         type="button"
-        className="btn btn-haldi mt-8 min-h-14 px-6 text-lead"
+        className="btn btn-primary mt-8 min-h-14 px-6 text-lead"
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -156,7 +156,7 @@ function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
             {error}
           </p>
         )}
-        <button type="submit" className="btn btn-haldi mt-6" disabled={busy || firstName.trim().length === 0}>
+        <button type="submit" className="btn btn-primary mt-6" disabled={busy || firstName.trim().length === 0}>
           {busy ? "Saving…" : "Continue"}
         </button>
       </form>

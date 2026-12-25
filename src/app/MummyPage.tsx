@@ -105,7 +105,7 @@ export function MummyPage() {
           </label>
         </div>
 
-        <button type="submit" className="btn btn-haldi mt-6" disabled={busy}>
+        <button type="submit" className="btn btn-primary mt-6" disabled={busy}>
           {busy ? "Making the link…" : m && m.voiceKind !== "none" ? "Make a new link" : "Make her private link"}
         </button>
         {m && m.voiceKind !== "none" && <p className="mt-2 text-small text-fg-muted">A new link replaces the old one. Her voice and notes stay.</p>}
@@ -117,7 +117,7 @@ export function MummyPage() {
           <p className="mt-2 break-all font-mono text-small">{link.url}</p>
           <p className="mt-1 text-small text-fg-muted">Expires {new Date(link.expiresAt).toLocaleString()} if she hasn't started.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <a className="btn btn-haldi" href={`https://wa.me/?text=${encodeURIComponent(shareText(link.url, lang))}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(shareText(link.url, lang))}`} target="_blank" rel="noopener noreferrer">
               Send on WhatsApp
             </a>
             <button

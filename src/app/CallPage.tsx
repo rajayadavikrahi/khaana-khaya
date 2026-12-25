@@ -83,7 +83,7 @@ export function CallPage() {
                     That's {today.dodges} dodges today.{today.mummyAlerted ? " The real Mummy has been told." : ""}
                   </p>
                   {today.mummyPhone ? (
-                    <a href={`tel:${today.mummyPhone.replace(/[^0-9+]/g, "")}`} className="btn btn-haldi mt-3 w-full">
+                    <a href={`tel:${today.mummyPhone.replace(/[^0-9+]/g, "")}`} className="btn btn-primary mt-3 w-full">
                       Call Mummy now
                     </a>
                   ) : (

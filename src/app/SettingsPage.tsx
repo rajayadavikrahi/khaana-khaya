@@ -111,7 +111,7 @@ export function SettingsPage() {
             <input type="tel" value={form.userPhone} onChange={(e) => setForm({ ...form, userPhone: e.target.value })} className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
           </label>
         </div>
-        <button type="submit" className="btn btn-haldi" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? "Saving…" : "Save settings"}
         </button>
         {msg && (

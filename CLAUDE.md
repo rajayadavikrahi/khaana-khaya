@@ -90,6 +90,12 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 
 **Prices (credit guard, `config/pricing.ts`):** STT ₹0.49/min, cloned or Bulbul voice ₹2 per 1,000 chars, Sarvam 105B ₹10 in and ₹25 out per million tokens, Prism ₹4 per million tokens. A 2-minute call should cost about ₹2–3. Budget: 1,000 credits.
 
+## Design (updated 25 Dec 2026, at the user's request)
+
+- Palette "Neel and Haldi": white, ink `#0A0F2C`, neel `#2E3BE0` (brand, white text on it), haldi `#F5B400` (highlight, ink text), thali steel. Mirchi only for excuses, hara only for "eaten". Tokens live in `src/index.css`.
+- Heedeo-style landing: huge light headline with one neel word, halftone dot clusters (`src/landing/Halftone.tsx`), a framed live product window (real phone plus a Three.js steel thali, `src/landing/three/`), and a neel band of working rule demos.
+- Three.js loads lazily (first interaction or after 3.5 s idle, WebGL and no data saver only), with the SVG thali shown first. Keep it that way: mobile Lighthouse is 99/100/100.
+
 ## Lint notes
 
 - `react/set-state-in-effect` is off in `.oxlintrc.json`: our effects only start async loaders that set state after an `await`, which the rule can't tell apart from synchronous updates.

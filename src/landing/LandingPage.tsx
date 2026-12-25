@@ -1,85 +1,177 @@
-import { useRef, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { teleManas } from "../../config/helplines";
 import { languages } from "../../config/languages";
 import { limits } from "../../config/limits";
 import { BrandMark } from "../components/BrandMark";
 import { Chip } from "../components/Chip";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { BahanaTry } from "./BahanaTry";
-import { Phone } from "./Phone";
+import { Halftone } from "./Halftone";
+import { HeroWindow } from "./HeroWindow";
+import { ConsentCodeCard, DodgeRuleCard, HardLimitCard } from "./RuleCards";
 
-function SectionHead({ id, label, title, children }: { id: string; label: string; title: ReactNode; children?: ReactNode }) {
+const ease = [0.16, 1, 0.3, 1] as const;
+
+/* Halftone cluster positions: [x, y, radius] as fractions of the canvas. Module-level so they stay stable. */
+const heroLeft: [number, number, number][] = [
+  [0.05, 0.55, 0.5],
+  [0.25, 0.95, 0.3],
+];
+const heroRight: [number, number, number][] = [
+  [0.95, 0.35, 0.5],
+  [0.7, 0.9, 0.28],
+];
+const ctaDots: [number, number, number][] = [
+  [0.92, 0.2, 0.45],
+  [0.05, 0.95, 0.35],
+];
+
+function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+  const reduce = useReducedMotion() ?? false;
   return (
-    <div className="md:sticky md:top-8">
-      <p className="label">{label}</p>
+    <motion.div
+      initial={reduce ? false : { opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.8, delay, ease }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function SectionHead({ id, label, title, intro, light = false }: { id: string; label: string; title: ReactNode; intro?: ReactNode; light?: boolean }) {
+  return (
+    <Reveal>
+      <p className={`font-mono text-label uppercase tracking-[0.1em] ${light ? "text-white/70" : "text-accent-text"}`}>{label}</p>
       <h2 id={id} className="mt-3 text-h2 font-light leading-[1.02] tracking-[-0.035em] [text-wrap:balance]">
         {title}
       </h2>
-      {children && <div className="mt-4 max-w-[38ch] text-fg-muted">{children}</div>}
-    </div>
+      {intro && <p className={`mt-4 max-w-[46ch] ${light ? "text-white/80" : "text-fg-muted"}`}>{intro}</p>}
+    </Reveal>
   );
 }
 
-function Section({ id, label, title, intro, children }: { id: string; label: string; title: ReactNode; intro?: ReactNode; children: ReactNode }) {
+/** A button that leans toward the pointer. */
+function Magnetic({ children, onClick, className }: { children: ReactNode; onClick: () => void; className: string }) {
+  const reduce = useReducedMotion() ?? false;
+  const x = useSpring(0, { stiffness: 220, damping: 15 });
+  const y = useSpring(0, { stiffness: 220, damping: 15 });
+  const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (reduce) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    x.set((e.clientX - r.left - r.width / 2) * 0.25);
+    y.set((e.clientY - r.top - r.height / 2) * 0.35);
+  };
   return (
-    <section aria-labelledby={id} className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 md:py-24">
-        <SectionHead id={id} label={label} title={title}>
-          {intro}
-        </SectionHead>
-        <div>{children}</div>
+    <motion.button
+      type="button"
+      style={{ x, y }}
+      onPointerMove={move}
+      onPointerLeave={() => {
+        x.set(0);
+        y.set(0);
+      }}
+      onClick={onClick}
+      className={className}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+const steps: { n: number; title: string; body: string; art: ReactNode }[] = [
+  {
+    n: 1,
+    title: "She says yes, out loud",
+    body: "You send her a private link on WhatsApp. She reads one consent line with a fresh code and talks for about 15 seconds. That becomes her voice.",
+    art: (
+      <div className="flex h-10 items-end gap-1" aria-hidden="true">
+        {[8, 18, 30, 22, 36, 14, 26, 40, 20, 12, 28, 18, 34, 10].map((h, i) => (
+          <motion.span
+            key={i}
+            className="w-1.5 bg-accent"
+            initial={{ height: 4 }}
+            whileInView={{ height: h }}
+            transition={{ duration: 0.6, delay: i * 0.04, repeat: Infinity, repeatType: "reverse", repeatDelay: 0.2 }}
+          />
+        ))}
       </div>
-    </section>
-  );
-}
-
-/** Paper chit, slightly tilted, like a note stuck on the fridge. */
-function Chit({ n, title, tilt, children, artifact }: { n: number; title: string; tilt: string; children: ReactNode; artifact: ReactNode }) {
-  return (
-    <li className={`flex flex-col border border-line-strong bg-paper p-5 ${tilt}`}>
-      <p className="label">Step {n}</p>
-      <h3 className="mt-2 text-h3 font-normal leading-tight tracking-[-0.015em]">{title}</h3>
-      <p className="mt-2 text-fg-muted">{children}</p>
-      <div className="mt-5 border-t border-dashed border-line-strong pt-4">{artifact}</div>
-    </li>
-  );
-}
+    ),
+  },
+  {
+    n: 2,
+    title: "She tells it about you",
+    body: "“He never drinks water, call him Chintu.” She just talks. It becomes notes she checks before they're ever used.",
+    art: (
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-small" aria-label="Example notes">
+        <dt className="label self-center">Nickname</dt>
+        <dd>Chintu</dd>
+        <dt className="label self-center">Habit</dt>
+        <dd>Never drinks water</dd>
+        <dt className="label self-center">Scolding</dt>
+        <dd>“Phone neeche rakh!”</dd>
+      </dl>
+    ),
+  },
+  {
+    n: 3,
+    title: "Your phone rings",
+    body: "At the times you pick, a notification says Mummy (AI) is calling. Answer in the browser. She speaks the moment you pick up.",
+    art: (
+      <motion.div
+        className="flex items-center gap-3 border border-line bg-bg p-3 shadow-[0_10px_30px_-20px_rgba(10,15,44,0.6)]"
+        initial={{ x: 40, opacity: 0 }}
+        whileInView={{ x: 0, opacity: 1 }}
+        viewport={{ once: true }}
+        transition={{ duration: 0.7, ease }}
+      >
+        <BrandMark size={28} />
+        <div>
+          <p className="text-[0.9375rem] font-medium">Mummy (AI) is calling</p>
+          <p className="text-small text-fg-muted">Lunch time. Khaana khaya?</p>
+        </div>
+      </motion.div>
+    ),
+  },
+  {
+    n: 4,
+    title: "The thali keeps score",
+    body: "Every answer gets a Bahana score. A high one means “photo bhej”, and the camera checks your plate. Three dodges and the real Mummy hears.",
+    art: (
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+        <Chip tone="hara" dot>
+          Ate
+        </Chip>
+        <Chip tone="mirchi" dot>
+          Dodged ×3
+        </Chip>
+        <Chip tone="neutral">Photo checked</Chip>
+      </div>
+    ),
+  },
+];
 
 const protections: { title: string; detail: string }[] = [
-  { title: "She says yes, out loud", detail: "Her voice is made only from a recording she makes on her own phone, starting with a spoken consent line that is checked before anything is saved." },
-  { title: "No uploads", detail: "The setup page records live from the microphone and refuses files, so nobody can clone her voice from a WhatsApp voice note." },
+  { title: "Spoken consent, with a code", detail: "Her voice is made only from a recording she makes live, starting with a consent line and a one-time code that is checked before anything is saved." },
+  { title: "No uploads", detail: "The setup page records from the microphone and refuses files, so nobody can clone her voice from a WhatsApp voice note." },
   { title: "Delete forever, from her own link", detail: "She can hear her AI voice, pause it, or delete it. Deleting removes it from Sarvam and from our database." },
-  { title: "Encrypted", detail: "Voice samples, her notes and call transcripts are encrypted with AES-256-GCM. Call audio is never stored." },
-  { title: "Every call says it's AI", detail: "The first line of every call is added by code and can't be skipped: she tells you she's AI Mummy." },
-  { title: "Never money, OTPs or passwords", detail: "Hard rules in code stop the AI from asking for money, OTPs, passwords or bank details, from talking about weight or body, and from giving medical advice." },
+  { title: "Encrypted, and no call audio", detail: "Voice samples, notes and transcripts are encrypted with AES-256-GCM. Call audio and plate photos are never stored. Transcripts go after 30 days." },
+  { title: "Honest from the first second", detail: "Every call opens with one line, added by code, saying it's AI. After that she's just Mummy." },
 ];
 
 const faqs: { q: string; a: ReactNode }[] = [
-  {
-    q: "Is it really my mother's voice?",
-    a: "Only if she sets it up herself and says yes out loud. Otherwise you get the stock AI Mummy voice, which is what the demo on this page uses. Either way, every call starts with her saying she's an AI.",
-  },
-  {
-    q: "Can it ring my actual phone number?",
-    a: "No. A website can't ring like a real phone call. You get a notification that says Mummy (AI) is calling, and you answer in the browser. On iPhone, add the site to your Home Screen first so notifications work.",
-  },
-  {
-    q: "Are my calls recorded?",
-    a: `Call audio is never stored. Transcripts of your own calls are encrypted, shown only to you, and deleted after ${limits.retention.transcriptDays} days. The demo on this page keeps nothing.`,
-  },
-  {
-    q: "Will my mother see what I said?",
-    a: `No. If you dodge ${limits.dodges.perDayBeforeAlert} times in a day, she gets one line saying so and you get a button to call her. You both agree to this during setup. She never gets a transcript.`,
-  },
-  {
-    q: "Who is it for?",
-    a: "Adults 18 and over who live away from home. It reminds you to eat, drink water, sleep and take your medicine. It isn't a doctor: it never gives medical advice or changes a dose.",
-  },
+  { q: "Is it really my mother's voice?", a: "Only if she sets it up herself and says yes out loud. Otherwise it's the stock AI Mummy voice, which the demo on this page uses." },
+  { q: "Can it ring my actual phone number?", a: "No. A website can't ring like a real call. You get a notification that says Mummy (AI) is calling and answer in the browser. On iPhone, add the site to your Home Screen first." },
+  { q: "Are my calls recorded?", a: `Call audio is never stored. Transcripts of your own calls are encrypted, only you can see them, and they're deleted after ${limits.retention.transcriptDays} days. The demo keeps nothing.` },
+  { q: "Will my mother see what I said?", a: `No. After ${limits.dodges.perDayBeforeAlert} dodges in a day she gets one line, and you get a button to call her. You both agree to this first.` },
+  { q: "Who is it for?", a: "Adults 18 and over who live away from home. It reminds you to eat, drink water, sleep and take your medicine. It never gives medical advice." },
   {
     q: "What if I'm not okay?",
     a: (
       <>
-        If you sound unwell, say you're skipping food on purpose, or mention hurting yourself, the jokes and the meter switch off and it shows {teleManas.name}:{" "}
+        If you sound unwell or mention hurting yourself, the jokes and the meter stop, and it shows {teleManas.name}:{" "}
         <a className="underline underline-offset-4" href="tel:14416">
           {teleManas.shortNumber}
         </a>{" "}
@@ -87,258 +179,382 @@ const faqs: { q: string; a: ReactNode }[] = [
         <a className="underline underline-offset-4" href="tel:18008914416">
           {teleManas.tollFree}
         </a>
-        , free mental health support from the Government of India.
+        , free support from the Government of India.
       </>
     ),
   },
-  {
-    q: "Does it cost anything?",
-    a: `No. To keep it free, calls stop at ${limits.call.maxSeconds / 60} minutes and ${limits.perUser.maxCallsPerDayDefault} a day, and the demo allows ${limits.perIp.demoCallsPerDay} calls a day.`,
-  },
+  { q: "Does it cost anything?", a: `No. Calls stop at ${limits.call.maxSeconds / 60} minutes and ${limits.perUser.maxCallsPerDayDefault} a day to keep it free.` },
 ];
+
+function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="border-t border-line">
+      {faqs.map((f, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={f.q} className="border-b border-line">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`faq-${i}`}
+                onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full items-center justify-between gap-4 py-5 text-left text-lead hover:text-accent-text"
+              >
+                {f.q}
+                <motion.span aria-hidden="true" animate={{ rotate: isOpen ? 45 : 0 }} className="font-mono text-h3 font-light text-accent-text">
+                  +
+                </motion.span>
+              </button>
+            </h3>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  id={`faq-${i}`}
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.35, ease }}
+                  className="overflow-hidden"
+                >
+                  <div className="max-w-[62ch] pb-6 text-fg-muted">{f.a}</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Steps() {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion() ?? false;
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 75%", "end 55%"] });
+  const scaleY = useTransform(scrollYProgress, [0, 1], [0, 1]);
+  return (
+    <div ref={ref} className="relative md:pl-10">
+      <div aria-hidden="true" className="absolute bottom-0 left-3 top-0 hidden w-px bg-line md:block">
+        <motion.div style={{ scaleY }} className="h-full w-px origin-top bg-accent" />
+      </div>
+      <ol className="grid gap-5">
+        {steps.map((s, i) => (
+          <motion.li
+            key={s.n}
+            initial={reduce ? false : { opacity: 0, y: 28 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.8, delay: i * 0.05, ease }}
+            className="relative grid gap-4 border border-line bg-bg p-5 transition-colors hover:border-accent sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] sm:items-center sm:p-6"
+          >
+            <span aria-hidden="true" className="absolute -left-[2.15rem] top-6 hidden size-3 border-2 border-accent bg-bg md:block" />
+            <div>
+              <p className="font-mono text-label uppercase tracking-[0.1em] text-accent-text">Step {s.n}</p>
+              <h3 className="mt-2 text-h3 font-normal leading-tight tracking-[-0.015em]">{s.title}</h3>
+              <p className="mt-2 text-fg-muted">{s.body}</p>
+            </div>
+            <div className="flex min-h-16 items-center sm:justify-end">{s.art}</div>
+          </motion.li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function LanguageMarquee() {
+  const names = languages.map((l) => l.nativeName);
+  const row = [...names, ...names];
+  return (
+    <div className="relative overflow-hidden border-y border-line py-6 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]" aria-hidden="true">
+      <div className="flex w-max gap-10 text-display font-extralight leading-none tracking-[-0.03em] text-[#7a83ec] motion-safe:animate-[marquee_40s_linear_infinite]">
+        {row.map((n, i) => (
+          <span key={`${n}-${i}`}>{n}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function LandingPage() {
   const answerRef = useRef<HTMLButtonElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion() ?? false;
 
   const goToCall = () => {
-    heroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.setTimeout(() => answerRef.current?.focus({ preventScroll: true }), 400);
+    windowRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    window.setTimeout(() => answerRef.current?.focus({ preventScroll: true }), 500);
   };
 
+  const words = ["Khaana", "khaya?"];
+
   return (
-    <>
+    <div className="bg-bg text-fg">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
 
-      {/* Hero: always ink, opens into the light page */}
-      <header ref={heroRef} className="bg-ink text-[#f2f3f5]">
-        <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur-md">
+        <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <a href="/" className="flex items-center gap-2.5 text-lg font-medium tracking-[-0.01em]">
-            <BrandMark size={30} />
-            Khaana Khaya?
+            <BrandMark size={28} />
+            <span>Khaana Khaya?</span>
           </a>
-          <ul className="hidden items-center gap-6 text-[0.9375rem] text-[#c9cdd2] md:flex">
-            <li><a className="hover:text-white" href="#how">How it works</a></li>
-            <li><a className="hover:text-white" href="#meter">Bahana Meter</a></li>
-            <li><a className="hover:text-white" href="#voice">Her voice</a></li>
-            <li><a className="hover:text-white" href="#faq">FAQ</a></li>
+          <ul className="hidden items-center gap-7 text-[0.9375rem] text-fg-muted md:flex">
+            <li><a className="hover:text-fg" href="#rules">The rules</a></li>
+            <li><a className="hover:text-fg" href="#how">How it works</a></li>
+            <li><a className="hover:text-fg" href="#voice">Her voice</a></li>
+            <li><a className="hover:text-fg" href="#faq">FAQ</a></li>
           </ul>
-          <div className="[&_button]:border-[#3d4148] [&_button]:text-[#f2f3f5]">
-            <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <a href="/app" className="btn btn-line hidden min-h-10 px-4 sm:inline-flex">
+              Sign in
+            </a>
+            <button type="button" onClick={goToCall} className="btn btn-primary min-h-10 px-4">
+              Try the call
+            </button>
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
           </div>
         </nav>
-
-        <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 text-center sm:px-6 md:pt-16">
-          <p className="font-mono text-label uppercase tracking-[0.1em] text-[#a8adb5]">For everyone living away from home</p>
-          <h1 className="mt-5 text-display font-extralight leading-[0.86] tracking-[-0.055em]">
-            Khaana <span className="text-haldi">khaya?</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-[34ch] text-lead leading-snug text-[#c9cdd2] sm:max-w-[44ch]">
-            Everyone builds AI that calls your mother. This one is your mother calling you.
-          </p>
-
-          <div className="relative mt-14">
-            <aside aria-label="What happens on the call" className="pointer-events-none absolute inset-0 hidden lg:block">
-              <div className="absolute left-0 top-16 w-64 -rotate-2 border border-[#3d4148] bg-[#1a1c1f] p-4 text-left">
-                <p className="font-mono text-label uppercase tracking-[0.08em] text-haldi">First line</p>
-                <p className="mt-2 text-[0.9375rem] text-[#e6e8eb]">Every call opens with her saying she's AI Mummy. Code adds it; it can't be skipped.</p>
-              </div>
-              <div className="absolute right-0 top-40 w-64 rotate-[1.5deg] border border-[#3d4148] bg-[#1a1c1f] p-4 text-left">
-                <p className="font-mono text-label uppercase tracking-[0.08em] text-haldi">The thali</p>
-                <p className="mt-2 text-[0.9375rem] text-[#e6e8eb]">Each answer gets a Bahana score from Sarvam Prism while she's already replying.</p>
-              </div>
-              <div className="absolute bottom-20 left-10 w-56 rotate-1 border border-[#3d4148] bg-[#1a1c1f] p-4 text-left">
-                <p className="font-mono text-label uppercase tracking-[0.08em] text-haldi">Her language</p>
-                <p className="mt-2 text-[0.9375rem] text-[#e6e8eb]">Hindi with English words mixed in, the way she actually talks. Or English.</p>
-              </div>
-            </aside>
-            <Phone answerRef={answerRef} />
-          </div>
-          <p className="mx-auto mt-6 max-w-[42ch] text-small text-[#a8adb5]">
-            The demo uses a stock AI voice, lasts {limits.call.demoMaxSeconds} seconds and needs your microphone. Nothing is recorded.
-          </p>
-        </div>
       </header>
 
-      <main id="main" tabIndex={-1} className="bg-bg text-fg outline-none">
-        <Section
-          id="how"
-          label="How it works"
-          title={
-            <>
-              Mummy sets it up.
-              <br />
-              You pick up.
-            </>
-          }
-        >
-          <ol className="grid gap-6 sm:grid-cols-2">
-            <Chit
-              n={1}
-              title="She says yes, out loud"
-              tilt="sm:-rotate-1"
-              artifact={<p className="text-[0.9375rem]">“I am [her name], and I allow Khaana Khaya to use my voice for calls to [your name].”</p>}
+      <main id="main" tabIndex={-1} className="outline-none">
+        {/* Hero */}
+        <section aria-labelledby="hero-title" className="relative overflow-hidden">
+          <Halftone className="absolute left-0 top-0 hidden h-full w-[28%] opacity-90 md:block" anchors={heroLeft} />
+          <Halftone className="absolute right-0 top-0 hidden h-full w-[28%] opacity-90 md:block" anchors={heroRight} />
+          <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 text-center sm:px-6 md:pt-20">
+            <motion.p
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease }}
+              className="mx-auto inline-flex items-center gap-2 border border-neel-line bg-accent-soft px-3 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent-text"
             >
-              You send her a private link on WhatsApp. She reads one consent line and talks for about 15 seconds. That recording becomes her AI voice.
-            </Chit>
-            <Chit
-              n={2}
-              title="She tells it about you"
-              tilt="sm:rotate-[0.8deg] sm:translate-y-4"
-              artifact={
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[0.9375rem]">
-                  <dt className="label self-center">Nickname</dt>
-                  <dd>Chintu</dd>
-                  <dt className="label self-center">Habit</dt>
-                  <dd>Never drinks water</dd>
-                  <dt className="label self-center">Lunch</dt>
-                  <dd>1:30 pm</dd>
-                </dl>
-              }
-            >
-              “He never drinks water, call him Chintu.” She just talks; it turns that into notes she checks and confirms.
-            </Chit>
-            <Chit
-              n={3}
-              title="Your phone rings"
-              tilt="sm:rotate-[0.4deg]"
-              artifact={
-                <div className="flex items-center gap-3 border border-line bg-bg p-3">
-                  <BrandMark size={28} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[0.9375rem] font-medium">Mummy (AI) is calling</p>
-                    <p className="text-small text-fg-muted">Answer · Later</p>
-                  </div>
-                </div>
-              }
-            >
-              At the times you pick, a notification says Mummy (AI) is calling. Answer in the browser and talk. She uses her language and her nicknames.
-            </Chit>
-            <Chit
-              n={4}
-              title="Dodge three times, she finds out"
-              tilt="sm:-rotate-[1.2deg] sm:translate-y-4"
-              artifact={
-                <p className="flex flex-wrap items-center gap-2 text-[0.9375rem]">
-                  <Chip tone="mirchi" dot>Dodged ×3</Chip>
-                  <span>“Chintu dodged three times today. Call him?”</span>
-                </p>
-              }
-            >
-              The real Mummy gets one line and you get a one-tap button to call her. No transcript, ever. You both agree to this at setup.
-            </Chit>
-          </ol>
-        </Section>
-
-        <Section
-          id="meter"
-          label="Bahana Meter"
-          title={
-            <>
-              Type your best excuse.
-              <br />
-              The thali decides.
-            </>
-          }
-          intro="“Haan haan, kha liya” has never fooled a mother. Now it doesn't fool the thali either."
-        >
-          <BahanaTry />
-        </Section>
-
-        <Section
-          id="voice"
-          label="Her voice, her rules"
-          title={
-            <>
-              Her voice.
-              <br />
-              Her say.
-            </>
-          }
-          intro="A cloned voice of your mother is a serious thing. These rules are built into the code, not left to the AI."
-        >
-          <ul className="border-t border-line">
-            {protections.map((p) => (
-              <li key={p.title} className="grid gap-1 border-b border-line py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
-                <h3 className="text-lead font-normal leading-snug">{p.title}</h3>
-                <p className="text-fg-muted">{p.detail}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section
-          id="languages"
-          label="Languages"
-          title={
-            <>
-              Her language.
-              <br />
-              Her nicknames.
-            </>
-          }
-          intro="A language goes live only after a full test call in it passes. Mummy can always mix in English words, like she does anyway."
-        >
-          <ul className="grid grid-cols-2 border-l border-t border-line sm:grid-cols-3">
-            {languages.map((l) => (
-              <li key={l.id} className="flex min-h-28 flex-col justify-between border-b border-r border-line p-4" lang={l.sttCode}>
-                <span className="text-h3 font-light leading-tight">{l.nativeName}</span>
-                <span className="mt-3 flex flex-col items-start gap-2 text-small text-fg-muted" lang="en">
-                  {l.name}
-                  {l.enabled ? <Chip tone="haldi">Live</Chip> : <Chip>Not yet</Chip>}
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" />
+              For everyone living away from home
+            </motion.p>
+            <h1 id="hero-title" className="mt-6 text-display font-extralight leading-[0.9] tracking-[-0.055em]">
+              {words.map((w, i) => (
+                <span key={w} className={`inline-block overflow-hidden pb-[0.08em] align-bottom ${i === 0 ? "mr-[0.22em]" : ""}`}>
+                  <motion.span
+                    className={`inline-block ${i === 1 ? "text-accent-text" : ""}`}
+                    initial={reduce ? false : { y: "105%" }}
+                    animate={{ y: "0%" }}
+                    transition={{ duration: 1, delay: 0.1 + i * 0.12, ease }}
+                  >
+                    {w}
+                  </motion.span>
                 </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id="faq" label="Questions" title={<>Before you<br />pick up.</>}>
-          <div className="border-t border-line">
-            {faqs.map((f) => (
-              <details key={f.q} className="group border-b border-line">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lead [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span aria-hidden="true" className="font-mono text-fg-muted transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <div className="max-w-[62ch] pb-6 text-fg-muted">{f.a}</div>
-              </details>
-            ))}
+              ))}
+            </h1>
+            <motion.p
+              initial={reduce ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.35, ease }}
+              className="mx-auto mt-6 max-w-[34ch] text-lead leading-snug text-fg-muted sm:max-w-[44ch]"
+            >
+              Everyone builds AI that calls your mother. This one is your mother calling you.
+            </motion.p>
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.45, ease }}
+              className="mt-8 flex flex-wrap justify-center gap-3"
+            >
+              <button type="button" onClick={goToCall} className="btn btn-primary min-h-12 px-6">
+                Answer the demo call
+              </button>
+              <a href="/app" className="btn btn-line min-h-12 px-6">
+                Set up your Mummy
+              </a>
+            </motion.div>
+            <motion.p
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1, delay: 0.7 }}
+              className="mt-8 text-small text-fg-muted"
+            >
+              Runs on Sarvam AI: Saaras · Sarvam 105B · Prism · Bulbul · voice cloning
+            </motion.p>
+            <div ref={windowRef} className="mt-12 text-left">
+              <HeroWindow answerRef={answerRef} />
+            </div>
+            <p className="mx-auto mt-5 max-w-[48ch] text-small text-fg-muted">
+              The demo uses a stock AI voice, lasts {limits.call.demoMaxSeconds} seconds and needs your microphone. Nothing is recorded.
+            </p>
           </div>
-        </Section>
+        </section>
 
-        <section aria-labelledby="cta" className="bg-ink text-[#f2f3f5]">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-4 py-20 sm:px-6 md:flex-row md:items-end md:justify-between md:py-28">
+        {/* Neel band: the rules, as working demos */}
+        <section id="rules" aria-labelledby="rules-title" className="bg-neel text-white">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+            <SectionHead
+              id="rules-title"
+              light
+              label="The rules"
+              title={
+                <>
+                  Every excuse has a price.
+                  <br />
+                  Some lines are never crossed.
+                </>
+              }
+              intro="Three small things that make this a mother, not a chatbot. Play with them."
+            />
+            <div className="mt-10 grid gap-4 md:grid-cols-3">
+              <DodgeRuleCard />
+              <ConsentCodeCard />
+              <HardLimitCard />
+            </div>
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how" aria-labelledby="how-title" className="border-b border-line">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] md:py-24">
+            <div className="md:sticky md:top-24 md:self-start">
+              <SectionHead
+                id="how-title"
+                label="How it works"
+                title={
+                  <>
+                    Mummy sets it up.
+                    <br />
+                    You pick up.
+                  </>
+                }
+              />
+            </div>
+            <Steps />
+          </div>
+        </section>
+
+        {/* Her voice */}
+        <section id="voice" aria-labelledby="voice-title" className="border-b border-line bg-surface">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] md:py-24">
+            <SectionHead
+              id="voice-title"
+              label="Her voice, her rules"
+              title={
+                <>
+                  Her voice.
+                  <br />
+                  Her say.
+                </>
+              }
+              intro="A cloned voice of your mother is a serious thing. These rules are built into the code."
+            />
+            <ul className="border-t border-line">
+              {protections.map((p, i) => (
+                <motion.li
+                  key={p.title}
+                  initial={reduce ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-60px" }}
+                  transition={{ duration: 0.7, delay: i * 0.06, ease }}
+                  className="grid gap-1 border-b border-line py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8"
+                >
+                  <h3 className="text-lead font-normal leading-snug">{p.title}</h3>
+                  <p className="text-fg-muted">{p.detail}</p>
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Languages */}
+        <section id="languages" aria-labelledby="lang-title">
+          <div className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 md:pt-24">
+            <SectionHead
+              id="lang-title"
+              label="Languages"
+              title={
+                <>
+                  Her language.
+                  <br />
+                  Her nicknames.
+                </>
+              }
+              intro="A language turns on only after a full test call in it passes. She mixes in English words, like she does anyway."
+            />
+          </div>
+          <div className="mt-10">
+            <LanguageMarquee />
+          </div>
+          <div className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 md:pb-24">
+            <ul className="grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4 lg:grid-cols-6">
+              {languages.map((l) => (
+                <li key={l.id} className="flex flex-col justify-between gap-3 bg-bg p-4" lang={l.sttCode}>
+                  <span className="text-h3 font-light leading-tight">{l.nativeName}</span>
+                  <span className="flex flex-col items-start gap-1.5 text-small text-fg-muted" lang="en">
+                    {l.name}
+                    {l.enabled ? <Chip tone="ink">Live</Chip> : <Chip>Not yet</Chip>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" aria-labelledby="faq-title" className="border-t border-line">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] md:py-24">
+            <SectionHead
+              id="faq-title"
+              label="Questions"
+              title={
+                <>
+                  Before you
+                  <br />
+                  pick up.
+                </>
+              }
+            />
+            <Faq />
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section aria-labelledby="cta" className="relative overflow-hidden bg-neel text-white">
+          <Halftone className="absolute inset-0 h-full w-full opacity-30" anchors={ctaDots} color="#ffffff" spacing={12} />
+          <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-8 px-4 py-20 sm:px-6 md:flex-row md:items-end md:justify-between md:py-28">
             <div>
-              <p className="font-mono text-label uppercase tracking-[0.1em] text-[#a8adb5]">She's waiting</p>
+              <p className="font-mono text-label uppercase tracking-[0.1em] text-white/70">She's waiting</p>
               <h2 id="cta" className="mt-3 text-h2 font-extralight leading-[1.02] tracking-[-0.04em]">
                 Pick up.
                 <br />
                 She's calling.
               </h2>
             </div>
-            <button type="button" onClick={goToCall} className="btn btn-haldi min-h-14 px-7 text-lead">
+            <Magnetic onClick={goToCall} className="btn min-h-14 bg-white px-7 text-lead text-ink hover:bg-haldi">
               Answer the demo call
-            </button>
+            </Magnetic>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-line bg-bg text-fg">
+      <footer className="bg-bg">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-small text-fg-muted sm:px-6 md:flex-row md:items-center md:justify-between">
           <p className="flex items-center gap-2">
             <BrandMark size={22} />
             Built for the Sarvam AI Year-End Hackathon. Speech, voices and replies by Sarvam AI.
           </p>
-          <p>
-            Not okay? {teleManas.name}:{" "}
-            <a className="text-fg underline underline-offset-4" href="tel:14416">
-              {teleManas.shortNumber}
+          <p className="flex flex-wrap gap-4">
+            <a className="hover:text-fg" href="https://github.com/rajayadavikrahi/khaana-khaya" rel="noopener noreferrer" target="_blank">
+              Source code
             </a>
+            <span>
+              Not okay? {teleManas.name}:{" "}
+              <a className="text-fg underline underline-offset-4" href="tel:14416">
+                {teleManas.shortNumber}
+              </a>
+            </span>
           </p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

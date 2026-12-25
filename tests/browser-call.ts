@@ -79,7 +79,7 @@ if (asUser) {
 } else {
   await page.goto(base, { waitUntil: "networkidle" });
   if (lang === "en") await page.getByText("English", { exact: true }).click();
-  await page.getByRole("button", { name: /Answer the demo call/ }).first().click();
+  await page.getByRole("button", { name: /Uses your microphone/ }).click();
 }
 
 const captions = page.getByLabel("Live captions");

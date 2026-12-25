@@ -88,7 +88,7 @@ export function NotificationSetup() {
         {devices === null ? "Checking…" : devices === 0 ? "No device gets calls yet." : `${devices} device${devices === 1 ? "" : "s"} will ring.`}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className="btn btn-haldi" onClick={() => void enable()} disabled={busy || !pushSupported()}>
+        <button type="button" className="btn btn-primary" onClick={() => void enable()} disabled={busy || !pushSupported()}>
           Turn on calls on this device
         </button>
         <button type="button" className="btn btn-line" onClick={() => void test()} disabled={busy || !devices}>
