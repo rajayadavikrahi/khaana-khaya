@@ -6,6 +6,7 @@ export const meSchema = z.object({
   profile: z
     .object({
       firstName: z.string().nullable(),
+      addressAs: z.enum(["son", "daughter", "neutral"]),
       language: z.string(),
       timeZone: z.string(),
       quietStart: z.string(),

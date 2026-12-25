@@ -74,6 +74,7 @@ export type CallSessionOptions = {
   notes: string | null;
   reminderKind: ReminderKind | null;
   reminderLabel: string | null;
+  addressAs?: "son" | "daughter" | "neutral";
   maxSeconds: number;
   /** Prepare while the phone rings; speak only after answer(). */
   waitForAnswer: boolean;
@@ -197,6 +198,7 @@ export class CallSession {
         notes: opts.notes,
         reminderKind: opts.reminderKind,
         reminderLabel: opts.reminderLabel,
+        ...(opts.addressAs ? { addressAs: opts.addressAs } : {}),
       }),
     });
   }

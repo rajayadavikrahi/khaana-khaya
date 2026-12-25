@@ -68,6 +68,8 @@ export const profile = pgTable("profile", {
   adultConfirmedAt: timestamp("adult_confirmed_at"),
   /** What Mummy calls them, if she didn't set a nickname. */
   firstName: text("first_name"),
+  /** Hindi and Marathi verbs carry gender: how Mummy should talk to them. */
+  addressAs: text("address_as", { enum: ["son", "daughter", "neutral"] }).notNull().default("neutral"),
   language: text("language").notNull().default("hi"),
   timeZone: text("time_zone").notNull().default("Asia/Kolkata"),
   /** "HH:MM" in their time zone. No calls between these. */

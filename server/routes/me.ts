@@ -37,6 +37,7 @@ meRoutes.get("/", async (c) => {
     adultConfirmed: Boolean(profile?.adultConfirmedAt),
     profile: profile && {
       firstName: profile.firstName,
+      addressAs: profile.addressAs,
       language: profile.language,
       timeZone: profile.timeZone,
       quietStart: profile.quietStart,
@@ -60,6 +61,7 @@ meRoutes.get("/", async (c) => {
 const adultBody = z.object({
   confirm: z.literal(true),
   firstName: z.string().trim().min(1).max(40),
+  addressAs: z.enum(["son", "daughter", "neutral"]).default("neutral"),
   timeZone: z.string().max(64).optional(),
   language: z.string().max(5).optional(),
 });
@@ -72,8 +74,8 @@ meRoutes.post("/adult", async (c) => {
   const lang = body.data.language && findLanguage(body.data.language)?.enabled ? body.data.language : "hi";
   await db()
     .insert(schema.profile)
-    .values({ userId: u.id, adultConfirmedAt: new Date(), firstName: body.data.firstName, timeZone: tz, language: lang })
-    .onConflictDoUpdate({ target: schema.profile.userId, set: { adultConfirmedAt: new Date(), firstName: body.data.firstName, timeZone: tz, updatedAt: new Date() } });
+    .values({ userId: u.id, adultConfirmedAt: new Date(), firstName: body.data.firstName, addressAs: body.data.addressAs, timeZone: tz, language: lang })
+    .onConflictDoUpdate({ target: schema.profile.userId, set: { adultConfirmedAt: new Date(), firstName: body.data.firstName, addressAs: body.data.addressAs, timeZone: tz, updatedAt: new Date() } });
   return c.json({ ok: true });
 });
 

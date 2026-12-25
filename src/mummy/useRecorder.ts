@@ -5,6 +5,16 @@ import micWorkletUrl from "../call/mic-worklet.ts?worker&url";
  * Live microphone recorder: 16 kHz mono 16-bit PCM from the same worklet the
  * call uses. Never accepts files. Reports a level (0..1) for the meter.
  */
+function concat(xs: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(xs.reduce((n, x) => n + x.byteLength, 0));
+  let o = 0;
+  for (const x of xs) {
+    out.set(x, o);
+    o += x.byteLength;
+  }
+  return out;
+}
+
 export type RecorderState = { recording: boolean; level: number; seconds: number; error: "mic_blocked" | "unsupported" | null };
 
 export function useRecorder(opts: { maxSeconds: number; chunkSeconds?: number; onChunk?: (pcm: Uint8Array) => void; onDone?: (pcm: Uint8Array) => void }) {
@@ -16,17 +26,10 @@ export function useRecorder(opts: { maxSeconds: number; chunkSeconds?: number; o
   const res = useRef<{ ctx: AudioContext; stream: MediaStream; node: AudioWorkletNode } | null>(null);
   const resolveStop = useRef<((pcm: Uint8Array) => void) | null>(null);
   const optsRef = useRef(opts);
-  optsRef.current = opts;
+  useEffect(() => {
+    optsRef.current = opts;
+  });
 
-  const concat = (xs: Uint8Array[]) => {
-    const out = new Uint8Array(xs.reduce((n, x) => n + x.byteLength, 0));
-    let o = 0;
-    for (const x of xs) {
-      out.set(x, o);
-      o += x.byteLength;
-    }
-    return out;
-  };
 
   const teardown = useCallback(() => {
     const r = res.current;

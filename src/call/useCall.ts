@@ -99,7 +99,9 @@ export function useCall(target: CallTarget) {
   const reconnectTried = useRef(false);
   const callIdRef = useRef<string | null>(null);
   const targetRef = useRef(target);
-  targetRef.current = target;
+  useEffect(() => {
+    targetRef.current = target;
+  });
 
   const patch = useCallback((p: Partial<CallState> | ((s: CallState) => Partial<CallState>)) => {
     setState((s) => ({ ...s, ...(typeof p === "function" ? p(s) : p) }));
@@ -371,7 +373,7 @@ export function useCall(target: CallTarget) {
     }
   }, [finish, patch]);
 
-  reconnectRef.current = () => {
+  const reconnect = () => {
     reconnectTried.current = true;
     connected.current = false;
     ws.current = null;
@@ -399,6 +401,9 @@ export function useCall(target: CallTarget) {
       }
     })();
   };
+  useEffect(() => {
+    reconnectRef.current = reconnect;
+  });
 
   const reset = useCallback(() => {
     cleanup();

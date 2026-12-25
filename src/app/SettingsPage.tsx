@@ -15,6 +15,7 @@ export function SettingsPage() {
   const p = me.profile;
   const [form, setForm] = useState({
     firstName: p?.firstName ?? "",
+    addressAs: p?.addressAs ?? ("neutral" as "son" | "daughter" | "neutral"),
     language: p?.language ?? "hi",
     dodgeAlertAgreed: p?.dodgeAlertAgreed ?? false,
     userPhone: p?.userPhone ?? "",
@@ -61,6 +62,24 @@ export function SettingsPage() {
           <span>What Mummy calls you (if she gave no nickname)</span>
           <input value={form.firstName} maxLength={40} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="mt-1 block min-h-12 w-full border border-line-strong bg-bg px-3" />
         </label>
+        <fieldset className="">
+          <legend>How should Mummy talk to you?</legend>
+          <p className="text-small text-fg-muted">Hindi and Marathi verbs change for a son or a daughter.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(
+              [
+                ["son", "As her son"],
+                ["daughter", "As her daughter"],
+                ["neutral", "Keep it neutral"],
+              ] as const
+            ).map(([id, label]) => (
+              <label key={id} className={`cursor-pointer border px-3 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${form.addressAs === id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
+                <input type="radio" name="address-as" className="sr-only" checked={form.addressAs === id} onChange={() => setForm({ ...form, addressAs: id })} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset>
           <legend>Call language</legend>
           <div className="mt-2 flex flex-wrap gap-2">

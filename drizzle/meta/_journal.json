@@ -15,6 +15,13 @@
       "when": 1798179976566,
       "tag": "0001_reminder_unique_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798181030231,
+      "tag": "0002_address_as",
+      "breakpoints": true
     }
   ]
 }

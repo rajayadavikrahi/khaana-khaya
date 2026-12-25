@@ -90,6 +90,11 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 
 **Prices (credit guard, `config/pricing.ts`):** STT ₹0.49/min, cloned or Bulbul voice ₹2 per 1,000 chars, Sarvam 105B ₹10 in and ₹25 out per million tokens, Prism ₹4 per million tokens. A 2-minute call should cost about ₹2–3. Budget: 1,000 credits.
 
+## Lint notes
+
+- `react/set-state-in-effect` is off in `.oxlintrc.json`: our effects only start async loaders that set state after an `await`, which the rule can't tell apart from synchronous updates.
+- "Latest value" refs are updated in an effect, never during render.
+
 ## Product rules that must hold in code
 
 - Every call opens with a fixed line, added by code, saying she is an AI. It cannot be skipped.

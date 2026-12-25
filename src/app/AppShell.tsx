@@ -95,6 +95,7 @@ function SignIn() {
 function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
   const [firstName, setFirstName] = useState(me.user.name.split(" ")[0] ?? "");
   const [adult, setAdult] = useState(false);
+  const [addressAs, setAddressAs] = useState<"son" | "daughter" | "neutral">("neutral");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
@@ -105,7 +106,7 @@ function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
     }
     setBusy(true);
     const r = await api("/api/me/adult", z.object({ ok: z.literal(true) }), {
-      body: { confirm: true, firstName: firstName.trim(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      body: { confirm: true, firstName: firstName.trim(), addressAs, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     });
     setBusy(false);
     if (r.ok) await onDone();
@@ -128,6 +129,24 @@ function AdultGate({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
           className="mt-2 block min-h-12 w-full border border-line-strong bg-bg px-3"
         />
         <p className="mt-1 text-small text-fg-muted">She can give a nickname later. This is what her setup page calls you.</p>
+        <fieldset className="mt-6">
+          <legend>How should Mummy talk to you?</legend>
+          <p className="text-small text-fg-muted">Hindi and Marathi verbs change for a son or a daughter.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(
+              [
+                ["son", "As her son"],
+                ["daughter", "As her daughter"],
+                ["neutral", "Keep it neutral"],
+              ] as const
+            ).map(([id, label]) => (
+              <label key={id} className={`cursor-pointer border px-3 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-haldi ${addressAs === id ? "border-fg bg-fg text-bg" : "border-line-strong"}`}>
+                <input type="radio" name="address-as" className="sr-only" checked={addressAs === id} onChange={() => setAddressAs(id)} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="mt-6 flex items-start gap-3">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 size-5 accent-[#f5b400]" />
           <span>I am 18 or older.</span>

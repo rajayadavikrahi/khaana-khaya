@@ -1,0 +1,1 @@
+ALTER TABLE "profile" ADD COLUMN "address_as" text DEFAULT 'neutral' NOT NULL;

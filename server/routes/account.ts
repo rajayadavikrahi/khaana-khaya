@@ -90,6 +90,7 @@ accountRoutes.get("/home", async (c) => {
 const phone = z.string().trim().regex(/^\+?[0-9 ()-]{8,20}$/, { error: "Enter a phone number with digits only, like +91 98765 43210." }).nullable();
 const settingsBody = z.object({
   firstName: z.string().trim().min(1).max(40),
+  addressAs: z.enum(["son", "daughter", "neutral"]),
   language: z.string().max(5),
   dodgeAlertAgreed: z.boolean(),
   userPhone: phone,
@@ -105,6 +106,7 @@ accountRoutes.put("/settings", async (c) => {
     .update(schema.profile)
     .set({
       firstName: body.data.firstName,
+      addressAs: body.data.addressAs,
       language: body.data.language,
       dodgeAlertAgreed: body.data.dodgeAlertAgreed,
       userPhoneSealed: body.data.userPhone ? seal(body.data.userPhone) : null,

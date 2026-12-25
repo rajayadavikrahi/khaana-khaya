@@ -129,7 +129,14 @@ callRoutes.post("/resume", async (c) => {
 
 /* ---------- The call socket ---------- */
 
-type UserContext = { nickname: string | null; notes: string | null; reminderKind: ReminderKind | null; reminderLabel: string | null; openVoice: () => Promise<OpenedVoice> };
+type UserContext = {
+  nickname: string | null;
+  notes: string | null;
+  reminderKind: ReminderKind | null;
+  reminderLabel: string | null;
+  addressAs: "son" | "daughter" | "neutral";
+  openVoice: () => Promise<OpenedVoice>;
+};
 
 async function userContext(userId: string, reminderId: string | null, lang: LanguageConfig, stock: () => Promise<OpenedVoice>): Promise<UserContext> {
   const [m] = await db().select().from(schema.mummy).where(eq(schema.mummy.userId, userId)).limit(1);
@@ -142,10 +149,9 @@ async function userContext(userId: string, reminderId: string | null, lang: Lang
       notes = notesForPrompt(parsed.data) || null;
     }
   }
-  if (!nickname) {
-    const [p] = await db().select({ firstName: schema.profile.firstName }).from(schema.profile).where(eq(schema.profile.userId, userId)).limit(1);
-    nickname = p?.firstName ?? null;
-  }
+  const [p] = await db().select({ firstName: schema.profile.firstName, addressAs: schema.profile.addressAs }).from(schema.profile).where(eq(schema.profile.userId, userId)).limit(1);
+  nickname ??= p?.firstName ?? null;
+  const addressAs = p?.addressAs ?? "neutral";
   let reminderKind: ReminderKind | null = null;
   let reminderLabel: string | null = null;
   if (reminderId) {
@@ -167,7 +173,7 @@ async function userContext(userId: string, reminderId: string | null, lang: Lang
       return { ...fallback, notice: "Mummy's own voice didn't load, so this call uses the AI Mummy voice." };
     }
   };
-  return { nickname, notes, reminderKind, reminderLabel, openVoice };
+  return { nickname, notes, reminderKind, reminderLabel, addressAs, openVoice };
 }
 
 callRoutes.get(
@@ -231,7 +237,7 @@ callRoutes.get(
             }
             const ctx: UserContext = ticket.sub
               ? await userContext(ticket.sub, ticket.reminderId, language, stock)
-              : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, openVoice: stock };
+              : { nickname: null, notes: null, reminderKind: null, reminderLabel: null, addressAs: "neutral" as const, openVoice: stock };
             if (ctx.reminderKind) await db().update(schema.call).set({ reminderKind: ctx.reminderKind }).where(eq(schema.call.id, ticket.callId));
             if (!raw) return;
             session = new CallSession({
@@ -243,6 +249,7 @@ callRoutes.get(
               notes: ctx.notes,
               reminderKind: ctx.reminderKind,
               reminderLabel: ctx.reminderLabel,
+              addressAs: ctx.addressAs,
               maxSeconds: ticket.kind === "demo" ? limits.call.demoMaxSeconds : limits.call.maxSeconds,
               waitForAnswer,
               openVoice: ctx.openVoice,
