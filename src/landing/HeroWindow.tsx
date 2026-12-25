@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useState, type FormEvent, type RefObject } from "react";
 import { z } from "zod";
 import { Phone } from "./Phone";
-import { ThaliCanvas } from "./three/ThaliCanvas";
+import { MummyMeter } from "./MummyMeter";
 
 const result = z.union([
   z.object({ gentle: z.literal(false), excuse: z.number(), status: z.enum(["done", "will_do", "not_done", "dodging", "unclear"]) }),
@@ -20,8 +20,8 @@ function verdict(v: number): string {
 }
 
 /**
- * The product window under the hero: the real ringing phone, and the 3D thali
- * whose needle follows the live call or an excuse typed here (real Prism score).
+ * The product window under the hero: the real ringing phone, and Mummy's face,
+ * which follows the live call or an excuse typed here (real Prism score).
  */
 export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonElement | null> }) {
   const reduce = useReducedMotion() ?? false;
@@ -50,7 +50,7 @@ export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonEleme
       const json: unknown = await r.json().catch(() => null);
       if (!r.ok) {
         const e = errorBody.safeParse(json);
-        setMsg(e.success ? e.data.message : "The thali isn't answering right now. Try again in a minute.");
+        setMsg(e.success ? e.data.message : "Mummy isn't answering right now. Try again in a minute.");
         return;
       }
       const res = result.parse(json);
@@ -63,7 +63,7 @@ export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonEleme
         setSource("typed");
       }
     } catch {
-      setMsg("The thali isn't answering right now. Check your connection.");
+      setMsg("Mummy isn't answering right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -96,13 +96,13 @@ export function HeroWindow({ answerRef }: { answerRef: RefObject<HTMLButtonEleme
         <div className="flex flex-col px-5 py-6 sm:px-8">
           <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent-text">Bahana Meter</p>
           <div className="mx-auto mt-2 w-full max-w-[360px]">
-            <ThaliCanvas value={value} label={pct === null ? "Bahana Meter, empty thali" : `Bahana Meter at ${pct}% bahana`} />
+            <MummyMeter value={value} label={pct === null ? "Bahana Meter: Mummy is waiting for your answer" : `Bahana Meter at ${pct}% bahana`} />
           </div>
           <p className="min-h-14 text-center text-h3 font-light leading-tight" aria-live="polite">
             {gentle?.gentle ? (
               <span className="text-lead">That doesn't sound like a joke. {gentle.helpline.name}: {gentle.helpline.numbers.join(" or ")}</span>
             ) : pct === null ? (
-              <span className="text-fg-muted">Empty thali. Answer the call, or type an excuse.</span>
+              <span className="text-fg-muted">Mummy is waiting. Answer the call, or type an excuse.</span>
             ) : (
               <span className={pct >= 70 ? "text-mirchi-text" : ""}>
                 {pct}% bahana. {verdict(value ?? 0)}
