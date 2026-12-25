@@ -14,13 +14,23 @@ Users: Indian students and young professionals living away from home, 18+, mostl
 | `bun test` | Unit tests |
 | `bun run typecheck` | `tsc -b` over app and server projects |
 | `bun run build` | Typecheck and Vite production build |
+| `bun run test:call <url> [--lang hi\|en]` | Fake caller over the real call socket; prints captions and last-word-to-first-audio latency |
+| `bun run test:browser-call [url]` | Headless Chromium answers the hero phone with a fake microphone |
+| `bun run screens [url]` | Screenshots at 360/768/1440 in light and dark, plus an overflow check |
+| `bun run spike:voice <file>` / `spike:stock` / `spike:ws <url>` | Step 2 spikes (see docs/spike.md) |
+
+Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun run dev` if `.env` doesn't have it yet. The test scripts send a random `x-real-ip` locally so they don't use up the 2-per-IP demo limit (Vercel sets that header itself).
 
 ## Layout
 
 - `api/server.ts`: the only Vercel function. `Bun.serve()` running the Hono app, including the call WebSocket.
 - `server/`: server code (Hono app, env, Sarvam, DB). Must not live in `api/`, or Vercel makes each file a function.
 - `src/`: React app (Vite, React Router, Tailwind, Motion).
-- `config/`: typed config for limits, prices, model names, voices and languages. Shared by server and app.
+- `config/`: typed config for limits, prices, model names, voices, languages, fixed lines and helplines. Shared by server and app.
+- `shared/`: Zod schemas both sides use (the call WebSocket protocol).
+- `server/call/`: the live call (session, brain, sentence splitter, prompts, cost). `server/guard/`: tickets, origin/IP, credits, rate limits.
+- `src/landing/`, `src/call/`, `src/components/`: landing page, browser call (mic worklet, PCM player, `useCall`), design components (ThaliMeter, BrandMark, Chip).
+- `tests/`: Playwright-driven scripts (own tsconfig with DOM types).
 - `scripts/`: setup and check scripts.
 
 ## Rules for every step

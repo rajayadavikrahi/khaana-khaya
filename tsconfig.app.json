@@ -20,5 +20,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "config", "shared"]
+  "include": ["src", "config", "shared"],
+  "exclude": ["src/call/mic-worklet.ts", "src/call/worklet-env.d.ts"]
 }

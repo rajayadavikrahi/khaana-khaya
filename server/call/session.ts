@@ -4,6 +4,8 @@ import { fixedLines, type FixedLines } from "../../config/scripts";
 import type { EndReason, ServerMessage } from "../../shared/call-protocol";
 import { isSttLanguageCode, openListener, type Listener } from "../sarvam/listener";
 import type { Speaker } from "../sarvam/speaker";
+import { teleManas } from "../../config/helplines";
+import { scoreReply } from "../bahana/meter";
 import { generateReply, type ChatTurn } from "./brain";
 import { costInr, emptyUsage, type Usage } from "./cost";
 import { mummySystemPrompt, openerInstruction } from "./prompts";
@@ -68,6 +70,8 @@ export class CallSession {
   private readonly abort = new AbortController();
   private timers: ReturnType<typeof setTimeout>[] = [];
   private wrapUpDue = false;
+  /** Once on, the meter, jokes and (later) dodge counting stay off for the rest of the call. */
+  private gentle = false;
   private readonly lines: FixedLines;
 
   /** Read through a getter so TypeScript doesn't narrow it across awaits. */
@@ -175,6 +179,10 @@ export class CallSession {
     this.opts.transport.json({ t: "thinking" });
     this.turns.push({ role: "user", content: said });
 
+    // Bahana Meter runs alongside the reply, so it adds no delay.
+    const lastAsked = [...this.turns].reverse().find((t) => t.role === "assistant")?.content ?? "Khaana khaya?";
+    void this.runMeter(lastAsked, said);
+
     // Speak each sentence as soon as it's complete, in order.
     let chain = Promise.resolve();
     let firstAudioLogged = false;
@@ -262,6 +270,30 @@ export class CallSession {
     this.finishSpeaking();
     // Give the browser time to play the line, then end.
     this.timers.push(setTimeout(() => void this.end("time_up"), 6000));
+  }
+
+  private async runMeter(question: string, reply: string): Promise<void> {
+    if (this.gentle) return;
+    try {
+      const r = await scoreReply({ question, reply });
+      this.usage.prismTokens += r.inputTokens;
+      if (this.ended || this.gentle) return;
+      if (r.gentle) {
+        this.gentle = true;
+        // Steer every reply from now on. The rule is added by code, not chosen by the model.
+        this.turns.push({
+          role: "system",
+          content:
+            "The child may not be okay. From now on: no jokes, no teasing, no scolding about food. Be gentle and brief, say you care, and encourage them to talk to someone they trust. Do not give medical advice.",
+        });
+        this.opts.transport.json({ t: "gentle", helplineName: teleManas.name, numbers: [teleManas.shortNumber, teleManas.tollFree] });
+        return;
+      }
+      this.opts.transport.json({ t: "meter", excuse: r.excuse, status: r.status });
+    } catch (err) {
+      // The meter is optional; the call goes on without it.
+      console.error(`[call] meter failed: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
+    }
   }
 
   private addLlmUsage(r: { inputTokens: number; outputTokens: number }): void {

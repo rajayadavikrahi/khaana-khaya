@@ -30,6 +30,10 @@ export const serverMessage = z.discriminatedUnion("t", [
   z.object({ t: z.literal("you_final"), text: z.string() }),
   /** Mummy is thinking about a reply. */
   z.object({ t: z.literal("thinking") }),
+  /** Bahana Meter for the last answer. Just for fun, not a lie detector. */
+  z.object({ t: z.literal("meter"), excuse: z.number(), status: z.enum(["done", "will_do", "not_done", "dodging", "unclear"]) }),
+  /** The user may not be okay: the meter and jokes are off. Show the helpline. */
+  z.object({ t: z.literal("gentle"), helplineName: z.string(), numbers: z.array(z.string()) }),
   /** Something degraded but the call goes on, e.g. "voice is down, captions only". */
   z.object({ t: z.literal("notice"), text: z.string() }),
   z.object({ t: z.literal("ended"), reason: endReason, text: z.string() }),

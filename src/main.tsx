@@ -1,12 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router";
-import { HomePage } from "./pages/HomePage";
+import { LandingPage } from "./landing/LandingPage";
 import { SpikeWsPage } from "./pages/SpikeWsPage";
 import "./index.css";
 
 const router = createBrowserRouter([
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <LandingPage /> },
   { path: "/spike/ws", element: <SpikeWsPage /> },
 ]);
 

@@ -1,1 +1,183 @@
 @import "tailwindcss";
+
+/* Self-hosted fonts. Each script's file downloads only when text in that script is on screen. */
+@import "@fontsource-variable/anek-latin/wght.css";
+@import "@fontsource-variable/anek-devanagari/wght.css";
+@import "@fontsource-variable/anek-tamil/wght.css";
+@import "@fontsource-variable/anek-bangla/wght.css";
+@import "@fontsource-variable/anek-telugu/wght.css";
+@import "@fontsource-variable/anek-gujarati/wght.css";
+@import "@fontsource-variable/anek-kannada/wght.css";
+@import "@fontsource-variable/anek-malayalam/wght.css";
+@import "@fontsource-variable/anek-gurmukhi/wght.css";
+@import "@fontsource-variable/anek-odia/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Brand colours (fixed by the brief):
+ * ink #111214 · white · thali steel #E6E8EB · haldi #F5B400 (always with ink text)
+ * mirchi #D92D20 only for excuses · hara #138A4B only for "eaten".
+ */
+:root {
+  --ink: #111214;
+  --white: #ffffff;
+  --steel: #e6e8eb;
+  --haldi: #f5b400;
+  --mirchi: #d92d20;
+  --hara: #138a4b;
+
+  /* Semantic tokens: light */
+  --bg: var(--white);
+  --fg: var(--ink);
+  --fg-muted: #4b5058;
+  --surface: #f5f6f7;
+  --line: var(--steel);
+  --line-strong: #c9cdd2;
+  --paper: #fffdf7;
+  --mirchi-text: #b42318;
+  --hara-text: #0f7a41;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: var(--ink);
+  --fg: #f2f3f5;
+  --fg-muted: #a8adb5;
+  --surface: #1a1c1f;
+  --line: #2b2e33;
+  --line-strong: #3d4148;
+  --paper: #1f2124;
+  --mirchi-text: #ff7a6e;
+  --hara-text: #4cc98a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-steel: var(--steel);
+  --color-haldi: var(--haldi);
+  --color-mirchi: var(--mirchi);
+  --color-hara: var(--hara);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-paper: var(--paper);
+  --color-mirchi-text: var(--mirchi-text);
+  --color-hara-text: var(--hara-text);
+
+  --font-sans:
+    "Anek Latin Variable", "Anek Devanagari Variable", "Anek Tamil Variable", "Anek Bangla Variable", "Anek Telugu Variable",
+    "Anek Gujarati Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Gurmukhi Variable", "Anek Odia Variable",
+    system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  /* Type scale, 1.25 ratio from 17 px body */
+  --text-label: 0.75rem;
+  --text-small: 0.875rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.3125rem;
+  --text-h3: 1.625rem;
+  --text-h2: clamp(2.25rem, 5.2vw, 3.25rem);
+  --text-display: clamp(4rem, 19vw, 11rem);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--bg);
+    font-size: var(--text-body);
+    line-height: 1.55;
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: var(--haldi);
+    color: var(--ink);
+  }
+  /* One visible focus style everywhere: a haldi ring with ink inside, readable on light and dark. */
+  :focus-visible {
+    outline: 3px solid var(--haldi);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Small monospace capital label above a heading (from the brief). */
+  .label {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1.25rem;
+    font-weight: 500;
+    border: 1px solid transparent;
+    transition: background-color 120ms, border-color 120ms;
+  }
+  .btn-haldi {
+    background: var(--haldi);
+    color: var(--ink);
+  }
+  .btn-haldi:hover {
+    background: #ffc21a;
+  }
+  .btn-line {
+    border-color: var(--line-strong);
+    color: var(--fg);
+  }
+  .btn-line:hover {
+    border-color: var(--fg);
+  }
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 50;
+    background: var(--haldi);
+    color: var(--ink);
+    padding: 0.75rem 1rem;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+}
+
+@keyframes ring-shake {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  5%, 15%, 25%, 35%, 45% { transform: rotate(-2.2deg); }
+  10%, 20%, 30%, 40%, 50% { transform: rotate(2.2deg); }
+}
+@keyframes ring-pulse {
+  0% { transform: scale(0.85); opacity: 0.55; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
