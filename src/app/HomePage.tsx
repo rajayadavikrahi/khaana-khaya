@@ -73,8 +73,8 @@ function SundayNote() {
     if (r.ok) await load();
   };
   return (
-    <section aria-labelledby="sunday-title" className="mt-8 rounded-2xl border border-line p-5">
-      <h2 id="sunday-title" className="text-h3 font-light">
+    <section aria-labelledby="sunday-title" className="mt-6 rounded-2xl border border-line p-5">
+      <h2 id="sunday-title" className="text-lead">
         Sunday note for Mummy
       </h2>
       <p className="mt-1 text-fg-muted">A 30-second update on what went well this week. Made from your call results only, never your words. You approve it before it goes.</p>
@@ -128,11 +128,9 @@ export function HomePage() {
   }, [loadHome]);
   const first = me.profile?.firstName ?? me.user.name.split(" ")[0];
 
-  const next = home?.nextCall
-    ? `Next call: ${kindName[home.nextCall.kind] ?? home.nextCall.kind}, ${new Date(home.nextCall.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`
-    : home
-      ? "No calls scheduled yet."
-      : "…";
+  const m = me.mummy;
+  const nextWhen = home?.nextCall ? new Date(home.nextCall.at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+  const voice = !m || m.voiceKind === "none" ? { v: "Not yet", d: "Add it in the list above." } : m.voiceKind === "cloned" ? { v: m.status === "paused" ? "Paused" : "Her voice", d: m.status === "paused" ? "She paused it. Calls use the AI voice." : "Calls sound like her." } : { v: "AI voice", d: "She can add her own any time." };
 
   return (
     <div>
@@ -145,13 +143,13 @@ export function HomePage() {
           </Link>
         }
       >
-        <p aria-live="polite">{next}</p>
+        <p>Mummy checks that you eat, drink water and sleep. Here's what's happening.</p>
       </PageTitle>
 
       <Setup onProgress={() => void loadHome()} />
 
       {home && home.dodges >= 3 && (
-        <section className="mt-8 rounded-2xl border-2 border-mirchi p-5" aria-label="Dodges today">
+        <section className="mt-6 rounded-2xl border-2 border-mirchi p-5" aria-label="Dodges today">
           <p className="text-lead">
             {home.dodges} dodges today.{home.mummyAlerted ? " The real Mummy has been told." : ""}
           </p>
@@ -167,39 +165,57 @@ export function HomePage() {
         </section>
       )}
 
-      <div className="mt-10 grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-labelledby="today-title" className="rounded-2xl border border-line p-5">
-          <h2 id="today-title" className="text-h3 font-light">
-            Today
-          </h2>
-          {error && <p role="alert" className="mt-2">{error}</p>}
-          {home && home.checklist.length === 0 && <p className="mt-2 text-fg-muted">Nothing scheduled today. Pick times in Get started or on the Reminders page.</p>}
-          <ul className="mt-3 divide-y divide-line">
-            {home?.checklist.map((x) => {
-              const chip = statusChip[x.status] ?? { label: x.status, tone: "neutral" as const };
-              return (
-                <li key={x.kind} className="flex items-center justify-between gap-3 py-3">
-                  <span>
-                    {kindName[x.kind] ?? x.kind} <span className="text-fg-muted">{x.time}</span>
-                  </span>
-                  <Chip tone={chip.tone}>{chip.label}</Chip>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-        <section aria-labelledby="streak-title" className="rounded-2xl border border-line p-5">
-          <h2 id="streak-title" className="text-h3 font-light">
-            Streak
-          </h2>
-          <p className="mt-2 text-display leading-none font-extralight tracking-[-0.05em]" aria-describedby="streak-help">
-            {home?.streak ?? "–"}
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <Link to="/app/reminders" className="group rounded-2xl border border-line p-5 transition-colors hover:border-accent">
+          <p className="flex items-center gap-2 text-small text-fg-muted">
+            <Icon name="clock" size={16} /> Next call
           </p>
-          <p id="streak-help" className="mt-2 text-small text-fg-muted">
-            Days in a row with at least one honest “eaten”.
+          <p className="mt-2 text-lead" aria-live="polite">
+            {home === null ? "…" : home.nextCall ? (kindName[home.nextCall.kind] ?? home.nextCall.kind) : "None yet"}
           </p>
-        </section>
+          <p className="text-small text-fg-muted">{nextWhen ?? "Pick times to start."}</p>
+          <p className="mt-3 text-small text-accent-text group-hover:underline">Change times</p>
+        </Link>
+        <Link to="/app/mummy" className="group rounded-2xl border border-line p-5 transition-colors hover:border-accent">
+          <p className="flex items-center gap-2 text-small text-fg-muted">
+            <Icon name="heart" size={16} /> Mummy's voice
+          </p>
+          <p className="mt-2 text-lead">{voice.v}</p>
+          <p className="text-small text-fg-muted">{voice.d}</p>
+          <p className="mt-3 text-small text-accent-text group-hover:underline">Manage</p>
+        </Link>
+        <Link to="/app/history" className="group rounded-2xl border border-line p-5 transition-colors hover:border-accent">
+          <p className="flex items-center gap-2 text-small text-fg-muted">
+            <Icon name="chart" size={16} /> Streak
+          </p>
+          <p className="mt-2 text-lead">
+            {home?.streak ?? "–"} {home?.streak === 1 ? "day" : "days"}
+          </p>
+          <p className="text-small text-fg-muted">In a row with an honest “eaten”.</p>
+          <p className="mt-3 text-small text-accent-text group-hover:underline">See calls</p>
+        </Link>
       </div>
+
+      <section aria-labelledby="today-title" className="mt-6 rounded-2xl border border-line p-5">
+        <h2 id="today-title" className="text-lead">
+          Today
+        </h2>
+        {error && <p role="alert" className="mt-2">{error}</p>}
+        {home && home.checklist.length === 0 && <p className="mt-1 text-fg-muted">Nothing today yet. Once you choose times, each call shows up here with what you said.</p>}
+        <ul className="mt-2 divide-y divide-line">
+          {home?.checklist.map((x) => {
+            const chip = statusChip[x.status] ?? { label: x.status, tone: "neutral" as const };
+            return (
+              <li key={x.kind} className="flex items-center justify-between gap-3 py-3">
+                <span>
+                  {kindName[x.kind] ?? x.kind} <span className="text-fg-muted">{x.time}</span>
+                </span>
+                <Chip tone={chip.tone}>{chip.label}</Chip>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <SundayNote />
     </div>

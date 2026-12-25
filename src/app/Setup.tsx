@@ -1,4 +1,3 @@
-import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { z } from "zod";
@@ -20,7 +19,7 @@ const remindersSchema = z.object({ reminders: z.array(z.object({ enabled: z.bool
 const callsSchema = z.object({ calls: z.array(z.object({ endReason: z.string().nullable(), durationSeconds: z.number().nullable() })) });
 const linkSchema = z.object({ url: z.string(), expiresAt: z.string() });
 
-type StepId = "you" | "ring" | "times" | "mummy" | "first";
+type StepId = "ring" | "times" | "mummy" | "first";
 type Facts = { devices: number; remindersOn: number; answered: boolean };
 const POLL_MS = 8000;
 
@@ -36,65 +35,25 @@ function ago(d: Date | null, now: number): string {
   return s < 5 ? "Checked just now" : `Checked ${s} s ago`;
 }
 
-/**
- * Progress as a thali: five katoris around a steel plate. A finished step fills
- * its katori with orange; the next one is outlined and breathes.
- */
-function ThaliDial({ states, doneCount }: { states: ("done" | "current" | "todo")[]; doneCount: number }) {
-  const reduce = useReducedMotion() ?? false;
-  const size = 168;
-  const c = size / 2;
-  const ring = 58;
+function Mark({ state, n }: { state: "done" | "next" | "later"; n: number }) {
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={`${doneCount} of 5 steps done`} className="shrink-0">
-      <defs>
-        <radialGradient id="kk-plate" cx="40%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="var(--paper)" />
-          <stop offset="100%" stopColor="var(--line-strong)" />
-        </radialGradient>
-      </defs>
-      <circle cx={c} cy={c} r={c - 4} fill="url(#kk-plate)" stroke="var(--line-strong)" strokeWidth="1.5" />
-      <circle cx={c} cy={c} r={c - 14} fill="none" stroke="var(--line)" strokeWidth="1" />
-      {states.map((st, i) => {
-        const a = -Math.PI / 2 + (i / states.length) * Math.PI * 2;
-        const x = c + Math.cos(a) * ring;
-        const y = c + Math.sin(a) * ring;
-        return (
-          <g key={i}>
-            {st === "current" && !reduce && (
-              <motion.circle cx={x} cy={y} r={15} fill="none" stroke="var(--accent)" strokeWidth="2" initial={{ opacity: 0.6, scale: 1 }} animate={{ opacity: 0, scale: 1.5 }} transition={{ duration: 1.6, repeat: Infinity }} style={{ transformOrigin: `${x}px ${y}px` }} />
-            )}
-            <circle cx={x} cy={y} r={15} fill={st === "done" ? "var(--accent)" : "var(--paper)"} stroke={st === "todo" ? "var(--line-strong)" : "var(--accent)"} strokeWidth={st === "current" ? 2.5 : 1.5} strokeDasharray={st === "current" ? "4 3" : undefined} />
-            {st === "done" ? (
-              <path d={`M${x - 5.5} ${y + 0.5} l3.8 3.8 l7.2 -7.6`} fill="none" stroke="var(--ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            ) : (
-              <text x={x} y={y + 4.5} textAnchor="middle" fontSize="13" fontWeight="600" fill={st === "current" ? "var(--accent-text)" : "var(--fg-muted)"}>
-                {i + 1}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      <text x={c} y={c + 2} textAnchor="middle" fontSize="26" fontWeight="300" fill="var(--fg)">
-        {doneCount}/5
-      </text>
-      <text x={c} y={c + 19} textAnchor="middle" fontSize="10" fill="var(--fg-muted)">
-        done
-      </text>
-    </svg>
+    <span
+      aria-hidden="true"
+      className={`grid size-9 shrink-0 place-items-center rounded-full text-small font-semibold ${
+        state === "done" ? "bg-fg text-bg" : state === "next" ? "bg-accent text-ink" : "border border-line-strong text-fg-muted"
+      }`}
+    >
+      {state === "done" ? <Icon name="check" size={18} /> : n}
+    </span>
   );
 }
 
-function Check({ done, children, waiting = "Waiting" }: { done: boolean; children: ReactNode; waiting?: string }) {
+function Live({ children }: { children: ReactNode }) {
   return (
-    <li className="flex items-center gap-2.5 text-small">
-      <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-accent text-ink" : "border border-dashed border-line-strong"}`}>
-        {done && <Icon name="check" size={13} />}
-      </span>
-      <span className={done ? "text-fg" : "text-fg-muted"}>{children}</span>
-      <span className="sr-only">{done ? ": done" : `: ${waiting.toLowerCase()}`}</span>
-      {!done && <span className="ml-auto text-fg-muted">{waiting}</span>}
-    </li>
+    <span className="inline-flex items-center gap-1.5 text-small text-fg-muted">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" />
+      {children}
+    </span>
   );
 }
 
@@ -103,7 +62,6 @@ export function Setup({ onProgress }: { onProgress?: () => void }) {
   const [facts, setFacts] = useState<Facts | null>(null);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [open, setOpen] = useState<StepId | "none" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
@@ -125,13 +83,12 @@ export function Setup({ onProgress }: { onProgress?: () => void }) {
 
   const m = me.mummy;
   const done: Record<StepId, boolean> = {
-    you: me.adultConfirmed,
     ring: (facts?.devices ?? 0) > 0,
     times: (facts?.remindersOn ?? 0) > 0,
     mummy: Boolean(m && m.voiceKind !== "none"),
     first: facts?.answered ?? false,
   };
-  const order: StepId[] = ["you", "ring", "times", "mummy", "first"];
+  const order: StepId[] = ["ring", "times", "mummy", "first"];
   const current = order.find((s) => !done[s]) ?? null;
   const allDone = facts !== null && current === null;
   const doneCount = order.filter((s) => done[s]).length;
@@ -168,7 +125,7 @@ export function Setup({ onProgress }: { onProgress?: () => void }) {
     };
   }, [allDone, check]);
 
-  if (facts === null || allDone) return null;
+  if (facts === null) return null;
 
   const run = async (id: string, fn: () => Promise<string | null>) => {
     setBusy(id);
@@ -220,177 +177,165 @@ export function Setup({ onProgress }: { onProgress?: () => void }) {
       return r.ok ? "Calls will use the stock AI voice. Mummy can still add her voice later." : r.message;
     });
 
-  const steps: { id: StepId; title: string; hint: string }[] = [
-    { id: "you", title: "Tell us about you", hint: "Your name, and how Mummy talks to you." },
-    { id: "ring", title: "Let her call this phone", hint: "Calls arrive as a notification." },
-    { id: "times", title: "Choose when she calls", hint: "Pick a set. Change it any time." },
-    { id: "mummy", title: "Get Mummy's voice", hint: "She does this on her own phone." },
-    { id: "first", title: "Pick up your first call", hint: "Try an excuse. See what happens." },
-  ];
-  const states = order.map((s) => (done[s] ? "done" : s === current ? "current" : "todo") as "done" | "current" | "todo");
   const iphone = needsHomeScreen();
-  const openId = open ?? current;
-  const nextTitle = steps.find((s) => s.id === current)?.title ?? "";
+  const stateOf = (id: StepId): "done" | "next" | "later" => (done[id] ? "done" : id === current ? "next" : "later");
+  const btn = (id: StepId) => (stateOf(id) === "next" ? "btn btn-primary" : "btn btn-line");
 
-  const body: Partial<Record<StepId, ReactNode>> = {
-    you: <p className="text-small text-fg-muted">Done when you signed up. Change your name or how she talks to you in <Link to="/app/settings" className="underline underline-offset-4">Settings</Link>.</p>,
-    ring: (
-      <>
-        <p>Mummy's calls show up as “Mummy (AI) is calling”, with Answer and Later. Tap once and we ring you straight away, so you know what it looks like.</p>
-        {iphone && (
-          <ol className="mt-3 list-decimal space-y-1 pl-5 text-small">
-            <li>Tap Share in Safari, then “Add to Home Screen”.</li>
-            <li>Open Khaana Khaya from your Home Screen.</li>
-            <li>Come back here and tap the button.</li>
-          </ol>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => void turnOnCalls()} disabled={busy !== null || !pushSupported()}>
-            <Icon name="bell" size={18} />
-            {busy === "ring" ? "Turning on…" : "Turn on calls"}
-          </button>
-          {!pushSupported() && !iphone && <span className="text-small">This browser can't get calls. Open this page in Chrome on your phone.</span>}
-        </div>
-        <ul className="mt-4 grid gap-2">
-          <Check done={done.ring}>A phone that rings</Check>
-        </ul>
-      </>
-    ),
-    times: (
-      <>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {presets.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => void pickTimes(p.kinds)}
-              disabled={busy !== null}
-              className="group rounded-xl rounded-lg border border-line-strong bg-bg p-4 text-left transition-colors hover:border-accent hover:bg-accent-soft disabled:opacity-60"
-            >
-              <span className="flex items-center justify-between gap-2 text-lead">
-                {p.label}
-                <Icon name="arrow" className="text-fg-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text" />
-              </span>
-              <span className="mt-1 block text-small text-fg-muted">{presetSummary(p.kinds)}</span>
+  const steps: { id: StepId; title: string; doneText: string; todo: ReactNode; action: ReactNode; change?: { to: string; label: string } }[] = [
+    {
+      id: "ring",
+      title: "Let Mummy call this phone",
+      doneText: `Calls ring on ${facts.devices} ${facts.devices === 1 ? "phone" : "phones"}.`,
+      todo: iphone ? "First add this site to your Home Screen (Share, then Add to Home Screen), open it from there, then tap the button." : "You'll get a notification that says “Mummy (AI) is calling”. We ring you once so you can see it.",
+      action: (
+        <button type="button" className={btn("ring")} onClick={() => void turnOnCalls()} disabled={busy !== null || !pushSupported()}>
+          <Icon name="bell" size={18} />
+          {busy === "ring" ? "Turning on…" : "Turn on calls"}
+        </button>
+      ),
+      change: { to: "/app/reminders", label: "Test it" },
+    },
+    {
+      id: "times",
+      title: "Choose when she calls",
+      doneText: `${facts.remindersOn} ${facts.remindersOn === 1 ? "call" : "calls"} a day.`,
+      todo: `Tap once for ${presetSummary(presets[0]?.kinds ?? []).toLowerCase()}, every day.`,
+      action: (
+        <span className="flex flex-wrap gap-2">
+          {presets.map((p, i) => (
+            <button key={p.id} type="button" className={i === 0 ? btn("times") : "btn btn-line"} onClick={() => void pickTimes(p.kinds)} disabled={busy !== null}>
+              {i === 0 ? "Use meal times" : "Meals, water and sleep"}
             </button>
           ))}
-        </div>
-        <p className="mt-3 text-small">
-          <Link to="/app/reminders" className="underline underline-offset-4">
-            Or set each time yourself
-          </Link>
-        </p>
-      </>
-    ),
-    mummy: (
-      <>
-        <p>
-          Send her a private link on WhatsApp. She says yes out loud and talks for about 15 seconds. No account, no app. The link works for {limits.setupLink.ttlHours} hours.
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {link ? (
-            <>
-              <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(shareText(link.url, me.profile?.language ?? "hi"))}`} target="_blank" rel="noopener noreferrer">
-                Send on WhatsApp
-              </a>
-              <button type="button" className="btn btn-line" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => setCopied(false))}>
-                {copied ? "Copied" : "Copy link"}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={() => void makeLink()} disabled={busy !== null}>
-              {busy === "mummy" ? "Making her link…" : m ? "Make a fresh link" : "Make her link"}
-            </button>
-          )}
-          <button type="button" className="text-small text-fg-muted underline underline-offset-4 hover:text-fg" onClick={() => void useStock()} disabled={busy !== null}>
-            {busy === "stock" ? "Switching…" : "Use the stock AI voice for now"}
+        </span>
+      ),
+      change: { to: "/app/reminders", label: "Change times" },
+    },
+    {
+      id: "mummy",
+      title: "Add Mummy's voice",
+      doneText: m?.voiceKind === "cloned" ? "Calls use her real voice." : "Calls use the AI voice. She can still add hers.",
+      todo: m && !m.consentGiven ? <Live>Link sent. Waiting for Mummy to open it…</Live> : "Send her a link on WhatsApp. She records about 15 seconds on her own phone. No app, no account.",
+      action: link ? (
+        <span className="flex flex-wrap gap-2">
+          <a className="btn btn-primary" href={`https://wa.me/?text=${encodeURIComponent(shareText(link.url, me.profile?.language ?? "hi"))}`} target="_blank" rel="noopener noreferrer">
+            Open WhatsApp
+          </a>
+          <button type="button" className="btn btn-line" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => setCopied(false))}>
+            {copied ? "Copied" : "Copy link"}
           </button>
+        </span>
+      ) : (
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className={btn("mummy")} onClick={() => void makeLink()} disabled={busy !== null}>
+            {busy === "mummy" ? "Making her link…" : m ? "Send a new link" : "Send her the link"}
+          </button>
+          <button type="button" className="text-small text-fg-muted underline underline-offset-4 hover:text-fg" onClick={() => void useStock()} disabled={busy !== null}>
+            {busy === "stock" ? "Switching…" : "Use the AI voice instead"}
+          </button>
+        </span>
+      ),
+      change: { to: "/app/mummy", label: "Manage" },
+    },
+    {
+      id: "first",
+      title: "Try your first call",
+      doneText: "You've talked to her. Nice.",
+      todo: `Talk for a minute and try an excuse. Up to ${Math.round(limits.call.maxSeconds / 60)} minutes, needs your microphone.`,
+      action: (
+        <Link to="/app/call?mode=now" className={btn("first")}>
+          <Icon name="calls" size={18} />
+          Call me now
+        </Link>
+      ),
+    },
+  ];
+  const count = order.filter((s) => done[s]).length;
+
+  if (allDone) {
+    return (
+      <section aria-labelledby="setup-title" className="mt-8 flex flex-wrap items-center gap-4 rounded-2xl border border-brand-line bg-accent-soft p-5">
+        <Mark state="done" n={0} />
+        <div className="min-w-0 flex-1">
+          <h2 id="setup-title" className="text-lead">
+            You're all set.
+          </h2>
+          <p className="text-small text-fg-muted">
+            {steps
+              .slice(0, 3)
+              .map((s) => s.doneText)
+              .join(" ")}
+          </p>
         </div>
-        <ul className="mt-4 grid gap-2">
-          <Check done={Boolean(m)} waiting="Not sent">
-            Link made
-          </Check>
-          <Check done={Boolean(m?.consentGiven)}>She said yes</Check>
-          <Check done={m?.voiceKind === "cloned"}>Her voice saved</Check>
-        </ul>
-        <p className="mt-3 text-small text-fg-muted">
-          This updates by itself when she finishes. <Link to="/app/mummy" className="underline underline-offset-4">More options</Link>
-        </p>
-      </>
-    ),
-    first: (
-      <>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/app/call?mode=now" className="btn btn-primary">
-            <Icon name="calls" size={18} />
-            Call me now
-          </Link>
-          <span className="text-small text-fg-muted">Needs your microphone. Up to {Math.round(limits.call.maxSeconds / 60)} minutes.</span>
-        </div>
-        <ul className="mt-4 grid gap-2">
-          <Check done={done.first}>A call you picked up</Check>
-        </ul>
-      </>
-    ),
-  };
+      </section>
+    );
+  }
 
   return (
-    <section aria-labelledby="setup-title" className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-7">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
-        <ThaliDial states={states} doneCount={doneCount} />
-        <div className="min-w-0">
-          <h2 id="setup-title" className="text-h3 font-light leading-tight">
-            Let's get your thali full.
+    <section aria-labelledby="setup-title" className="mt-8 rounded-2xl border border-line bg-bg">
+      <div className="border-b border-line p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="setup-title" className="text-h3 font-light">
+            Set up Mummy's calls
           </h2>
-          <p className="mt-1 text-fg-muted">
-            {doneCount} of 5 done. Next: <span className="text-fg">{nextTitle}</span>.
-          </p>
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-muted">
-            <span role="status" className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-hara motion-safe:animate-pulse" />
-              {ago(checkedAt, now)}
-            </span>
-            <button type="button" className="underline underline-offset-4 hover:text-fg" onClick={() => void check()}>
-              Check now
-            </button>
+          <p className="text-small text-fg-muted">
+            {count} of {order.length} done · about 2 minutes
           </p>
         </div>
+        <div className="mt-4 flex gap-1.5" aria-hidden="true">
+          {order.map((s) => (
+            <span key={s} className={`h-2 flex-1 rounded-full transition-colors duration-500 ${done[s] ? "bg-fg" : s === current ? "bg-accent" : "bg-line"}`} />
+          ))}
+        </div>
+        <p className="mt-3 text-small text-fg-muted">This list ticks itself as you go. You don't need to refresh.</p>
       </div>
 
-      <ol className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2">
+      <ol>
         {steps.map((s, i) => {
-          const st = states[i] ?? "todo";
-          const isOpen = openId === s.id;
-          const panelId = `setup-step-${s.id}`;
+          const st = stateOf(s.id);
           return (
-            <li key={s.id} className={`rounded-xl border bg-bg transition-colors ${isOpen ? "border-accent" : "border-line"}`}>
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setOpen(isOpen ? "none" : s.id)}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-              >
-                <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full text-small font-semibold ${st === "done" ? "bg-accent text-ink" : st === "current" ? "border-2 border-accent text-accent-text" : "border border-line-strong text-fg-muted"}`}>
-                  {st === "done" ? <Icon name="check" size={16} /> : i + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className={`block ${st === "todo" ? "text-fg-muted" : "text-fg"}`}>{s.title}</span>
-                  {!isOpen && <span className="block truncate text-small text-fg-muted">{s.hint}</span>}
-                </span>
-                <span className={`shrink-0 text-small ${st === "done" ? "text-accent-text" : "text-fg-muted"}`}>{st === "done" ? "Done" : st === "current" ? "Next" : ""}</span>
-              </button>
-              {isOpen && (
-                <motion.div id={panelId} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="border-t border-line px-4 pb-5 pt-4 sm:pl-[3.75rem]">
-                  {body[s.id]}
-                </motion.div>
-              )}
+            <li key={s.id} aria-current={st === "next" ? "step" : undefined} className={`flex gap-4 border-b border-line p-5 last:border-b-0 sm:p-6 ${st === "next" ? "bg-accent-soft" : ""}`}>
+              <Mark state={st} n={i + 1} />
+              <div className="min-w-0 flex-1">
+                <h3 className={`text-lead leading-snug ${st === "done" ? "text-fg-muted" : ""}`}>
+                  {s.title}
+                  <span className="sr-only">{st === "done" ? " (done)" : st === "next" ? " (do this next)" : ""}</span>
+                </h3>
+                {st === "done" ? (
+                  <p className="mt-0.5 text-small text-fg-muted">
+                    {s.doneText}{" "}
+                    {s.change && (
+                      <Link to={s.change.to} className="underline underline-offset-4 hover:text-fg">
+                        {s.change.label}
+                      </Link>
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-1 max-w-[56ch] text-fg-muted">{s.todo}</p>
+                    <div className="mt-4">{s.action}</div>
+                    {s.id === "mummy" && m && (
+                      <p className="mt-3 text-small text-fg-muted">
+                        {m.consentGiven ? "✓ She said yes. " : ""}
+                        {m.voiceKind === "cloned" ? "✓ Her voice is saved." : m.consentGiven ? "Waiting for her recording…" : ""}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </li>
           );
         })}
       </ol>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-small text-fg-muted sm:px-6">
+        <span role="status">{ago(checkedAt, now)}</span>
+        <button type="button" className="underline underline-offset-4 hover:text-fg" onClick={() => void check()}>
+          Check now
+        </button>
+      </div>
       {msg && (
-        <p role="status" className="mt-4 rounded-lg border-l-4 border-accent bg-accent-soft px-3 py-2">
+        <p role="status" className="border-t border-line bg-accent-soft px-5 py-3 sm:px-6">
           {msg}
         </p>
       )}

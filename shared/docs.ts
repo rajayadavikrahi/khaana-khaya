@@ -56,12 +56,12 @@ export const docs: DocSection[] = [
     blocks: [
       { t: "steps", items: [
         "Sign in with Google and tell us what Mummy calls you.",
-        "On Home, tap Turn on calls. Allow notifications. We ring you once so you know what it looks like.",
-        "Tap Meals (or Meals, water and sleep). Those reminders switch on every day at the usual times.",
-        "Tap Make her link, then Send on WhatsApp. Mummy does her part on her own phone.",
+        "On Home, under Set up Mummy's calls, tap Turn on calls and allow notifications. We ring you once so you know what it looks like.",
+        "Tap Use meal times (or Meals, water and sleep). Those calls switch on every day at the usual times.",
+        "Tap Send her the link, then Open WhatsApp. Mummy does her part on her own phone.",
         "Tap Call me now and take your first call.",
       ] },
-      { t: "tip", text: "Home checks every step by itself every few seconds. You never have to tick anything off. When Mummy finishes on her phone, your Home updates on its own." },
+      { t: "tip", text: "The list ticks itself every few seconds. You never have to tick anything off. When Mummy finishes on her phone, your Home updates on its own." },
       { t: "link", label: "Open the app", href: "/app" },
     ],
   },
