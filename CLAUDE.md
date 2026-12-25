@@ -29,7 +29,9 @@ Local test runs: start the dev server with `APP_URL=http://localhost:5173 bun ru
 - `config/`: typed config for limits, prices, model names, voices, languages, fixed lines and helplines. Shared by server and app.
 - `shared/`: Zod schemas both sides use (the call WebSocket protocol).
 - `server/call/`: the live call (session, brain, sentence splitter, prompts, cost). `server/guard/`: tickets, origin/IP, credits, rate limits.
-- `src/landing/`, `src/call/`, `src/components/`: landing page, browser call (mic worklet, PCM player, `useCall`), design components (ThaliMeter, BrandMark, Chip).
+- `src/landing/`, `src/call/`, `src/components/`: landing page, browser call (mic worklet, PCM player, `useCall`), design components (ThaliMeter, BrandMark, Chip, Icon).
+- `src/app/`: signed-in app. Sidebar on wide screens, bottom tab bar on phones (`AppShell.tsx`). Home has "Get started" (`Setup.tsx`): five steps that check themselves against the API every 8 s, with one-tap actions (turn on calls and ring once, reminder presets from `presets.ts`, Mummy's link, first call).
+- `shared/docs.ts` + `src/pages/DocsPage.tsx`: public `/docs` help, numbers pulled from `config/`. Search (word-start, synced to `?q=`), contents that follow the scroll, copy-link per section.
 - `tests/`: Playwright-driven scripts (own tsconfig with DOM types).
 - `scripts/`: setup and check scripts.
 

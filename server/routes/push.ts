@@ -17,7 +17,8 @@ pushRoutes.get("/key", (c) => c.json({ key: env("push").VAPID_PUBLIC_KEY }));
 
 const authed = new Hono<UserVars>();
 authed.use("*", async (c, next) => {
-  if (!originAllowed(c)) return c.json({ error: "forbidden_origin" }, 403);
+  // Writes only: browsers send no Origin header on same-origin GET requests.
+  if (c.req.method !== "GET" && !originAllowed(c)) return c.json({ error: "forbidden_origin" }, 403);
   await next();
 });
 authed.use("*", requireUser, requireAdult);

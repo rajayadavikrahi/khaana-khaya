@@ -54,8 +54,7 @@ export function SettingsPage() {
 
   return (
     <div>
-      <p className="label">Settings</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Your settings.</h1>
+      <h1 className="text-h2 font-light leading-tight tracking-[-0.03em]">Your settings.</h1>
 
       <form onSubmit={(e) => void save(e)} className="mt-8 max-w-lg space-y-6" noValidate>
         <label className="block">

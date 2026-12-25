@@ -19,6 +19,7 @@ const router = createBrowserRouter([
       { path: "admin", lazy: () => import("./app/AdminPage").then((m) => ({ Component: m.AdminPage })) },
     ],
   },
+  { path: "/docs", lazy: () => import("./pages/DocsPage").then((m) => ({ Component: m.DocsPage })) },
   { path: "/m/:token", lazy: () => import("./mummy/MummySetup").then((m) => ({ Component: m.MummySetup })) },
   { path: "/spike/ws", lazy: () => import("./pages/SpikeWsPage").then((m) => ({ Component: m.SpikeWsPage })) },
   { path: "*", lazy: () => import("./pages/NotFound").then((m) => ({ Component: m.NotFound })) },

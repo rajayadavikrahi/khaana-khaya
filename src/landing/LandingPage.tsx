@@ -306,6 +306,7 @@ export function LandingPage() {
             <li><a className="hover:text-fg" href="#how">How it works</a></li>
             <li><a className="hover:text-fg" href="#voice">Her voice</a></li>
             <li><a className="hover:text-fg" href="#faq">FAQ</a></li>
+            <li><a className="hover:text-fg" href="/docs">Docs</a></li>
           </ul>
           <div className="flex items-center gap-2">
             <a href="/app" className="btn btn-line hidden min-h-10 px-4 sm:inline-flex">
@@ -543,6 +544,9 @@ export function LandingPage() {
             Built for the Sarvam AI Year-End Hackathon. Speech, voices and replies by Sarvam AI.
           </p>
           <p className="flex flex-wrap gap-4">
+            <a className="hover:text-fg" href="/docs">
+              Help and docs
+            </a>
             <a className="hover:text-fg" href="https://github.com/rajayadavikrahi/khaana-khaya" rel="noopener noreferrer" target="_blank">
               Source code
             </a>

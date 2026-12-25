@@ -67,8 +67,7 @@ export function HistoryPage() {
 
   return (
     <div>
-      <p className="label">Calls</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Every call, and what you said.</h1>
+      <h1 className="text-h2 font-light leading-tight tracking-[-0.03em]">Every call, and what you said.</h1>
       <p className="mt-3 max-w-[56ch] text-fg-muted">
         Call audio is never stored. Transcripts are encrypted, only you can see them, and they're deleted after {limits.retention.transcriptDays} days.
       </p>

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { z } from "zod";
 import { Chip } from "../components/Chip";
+import { Icon } from "../components/Icon";
 import { api } from "../lib/api";
 import { useApp } from "./AppShell";
+import { PageTitle } from "./PageTitle";
+import { Setup } from "./Setup";
 
 const homeSchema = z.object({
   nextCall: z.object({ kind: z.string(), at: z.string() }).nullable(),
@@ -113,37 +116,39 @@ export function HomePage() {
   const { me } = useApp();
   const [home, setHome] = useState<z.infer<typeof homeSchema> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void api("/api/account/home", homeSchema).then((r) => (r.ok ? setHome(r.data) : setError(r.message)));
+  const loadHome = useCallback(async () => {
+    const r = await api("/api/account/home", homeSchema);
+    if (r.ok) {
+      setHome(r.data);
+      setError(null);
+    } else setError(r.message);
   }, []);
+  useEffect(() => {
+    void loadHome();
+  }, [loadHome]);
   const first = me.profile?.firstName ?? me.user.name.split(" ")[0];
-  const m = me.mummy;
+
+  const next = home?.nextCall
+    ? `Next call: ${kindName[home.nextCall.kind] ?? home.nextCall.kind}, ${new Date(home.nextCall.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`
+    : home
+      ? "No calls scheduled yet."
+      : "…";
 
   return (
     <div>
-      <p className="label">Home</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Hi {first}.</h1>
+      <PageTitle
+        title={`Hi ${first}.`}
+        action={
+          <Link to="/app/call?mode=now" className="btn btn-primary min-h-14 px-6 text-lead">
+            <Icon name="calls" />
+            Call me now
+          </Link>
+        }
+      >
+        <p aria-live="polite">{next}</p>
+      </PageTitle>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div>
-          <p className="text-fg-muted">Next call</p>
-          <p className="mt-1 text-lead" aria-live="polite">
-            {home === null
-              ? "…"
-              : home.nextCall
-                ? `${kindName[home.nextCall.kind] ?? home.nextCall.kind}, ${new Date(home.nextCall.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
-                : "No reminders yet."}
-          </p>
-          {home && !home.nextCall && (
-            <Link to="/app/reminders" className="mt-1 inline-block underline underline-offset-4">
-              Choose when Mummy calls
-            </Link>
-          )}
-        </div>
-        <Link to="/app/call?mode=now" className="btn btn-primary min-h-14 px-6 text-lead">
-          Call me now
-        </Link>
-      </div>
+      <Setup onProgress={() => void loadHome()} />
 
       {home && home.dodges >= 3 && (
         <section className="mt-8 border-2 border-mirchi p-5" aria-label="Dodges today">
@@ -162,13 +167,13 @@ export function HomePage() {
         </section>
       )}
 
-      <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="mt-10 grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-labelledby="today-title" className="border border-line p-5">
           <h2 id="today-title" className="text-h3 font-light">
             Today
           </h2>
           {error && <p role="alert" className="mt-2">{error}</p>}
-          {home && home.checklist.length === 0 && <p className="mt-2 text-fg-muted">Nothing scheduled today. Turn on reminders to get a checklist.</p>}
+          {home && home.checklist.length === 0 && <p className="mt-2 text-fg-muted">Nothing scheduled today. Pick times in Get started or on the Reminders page.</p>}
           <ul className="mt-3 divide-y divide-line">
             {home?.checklist.map((x) => {
               const chip = statusChip[x.status] ?? { label: x.status, tone: "neutral" as const };
@@ -195,16 +200,6 @@ export function HomePage() {
           </p>
         </section>
       </div>
-
-      {(!m || m.voiceKind === "none") && (
-        <section className="mt-8 border border-line p-5">
-          <h2 className="text-h3 font-light">Mummy isn't set up yet.</h2>
-          <p className="mt-2 text-fg-muted">Send her the private link, or use the stock AI voice. Calls use the stock voice until then.</p>
-          <Link to="/app/mummy" className="btn btn-primary mt-4">
-            Set up Mummy
-          </Link>
-        </section>
-      )}
 
       <SundayNote />
     </div>

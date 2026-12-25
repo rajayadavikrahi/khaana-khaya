@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { NavLink, Outlet, useNavigate, useOutletContext } from "react-router";
 import { z } from "zod";
 import { BrandMark } from "../components/BrandMark";
+import { Icon, type IconName } from "../components/Icon";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { api } from "../lib/api";
 import { authClient } from "../lib/auth-client";
@@ -12,8 +13,8 @@ export function useApp(): AppContext {
   return useOutletContext<AppContext>();
 }
 
-function Frame({ children, nav = false }: { children: ReactNode; nav?: boolean }) {
-  const link = ({ isActive }: { isActive: boolean }) => `px-3 py-2 ${isActive ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`;
+/** Centred page for sign-in, the 18+ step, loading and errors. */
+function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg text-fg">
       <a href="#app-main" className="skip-link">
@@ -23,25 +24,12 @@ function Frame({ children, nav = false }: { children: ReactNode; nav?: boolean }
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <a href="/" className="flex items-center gap-2 font-medium">
             <BrandMark size={26} />
-            <span className="hidden md:inline">Khaana Khaya?</span>
+            <span>Khaana Khaya?</span>
           </a>
-          {nav && (
-            <nav aria-label="App" className="flex text-[0.875rem] sm:text-[0.9375rem]">
-              <NavLink to="/app" end className={link}>
-                Home
-              </NavLink>
-              <NavLink to="/app/history" className={link}>
-                Calls
-              </NavLink>
-              <NavLink to="/app/reminders" className={link}>
-                Reminders
-              </NavLink>
-              <NavLink to="/app/settings" className={link}>
-                Settings
-              </NavLink>
-            </nav>
-          )}
-          <div className={nav ? "hidden sm:block" : ""}>
+          <div className="flex items-center gap-2">
+            <a href="/docs" className="px-2 py-2 text-fg-muted hover:text-fg">
+              Help
+            </a>
             <ThemeToggle />
           </div>
         </div>
@@ -49,6 +37,103 @@ function Frame({ children, nav = false }: { children: ReactNode; nav?: boolean }
       <main id="app-main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 outline-none">
         {children}
       </main>
+    </div>
+  );
+}
+
+const navItems: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+  { to: "/app", label: "Home", icon: "home", end: true },
+  { to: "/app/history", label: "Calls", icon: "calls" },
+  { to: "/app/reminders", label: "Reminders", icon: "clock" },
+  { to: "/app/mummy", label: "Mummy", icon: "heart" },
+  { to: "/app/settings", label: "Settings", icon: "settings" },
+];
+
+const side = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-11 items-center gap-3 px-3 transition-colors ${isActive ? "bg-fg/[0.07] text-fg" : "text-fg-muted hover:bg-fg/[0.04] hover:text-fg"}`;
+const tab = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] ${isActive ? "text-accent-text" : "text-fg-muted"}`;
+
+/** Signed-in layout: a sidebar on wide screens, a bottom tab bar on phones. */
+function AppLayout({ me, children }: { me: Me; children: ReactNode }) {
+  const navigate = useNavigate();
+  const first = me.profile?.firstName ?? me.user.name.split(" ")[0] ?? "";
+  return (
+    <div className="min-h-dvh bg-bg text-fg lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <a href="#app-main" className="skip-link">
+        Skip to content
+      </a>
+
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-3 py-5 lg:flex" aria-label="Sidebar">
+        <a href="/" className="flex items-center gap-2.5 px-3 font-medium">
+          <BrandMark size={28} />
+          Khaana Khaya?
+        </a>
+        <nav aria-label="App" className="mt-8 grid gap-1">
+          {navItems.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end ?? false} className={side}>
+              <Icon name={n.icon} />
+              {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto flex min-w-0 flex-col gap-1">
+          <a href="/docs" className="flex min-h-11 items-center gap-3 px-3 text-fg-muted hover:bg-fg/[0.04] hover:text-fg">
+            <Icon name="book" />
+            Help and docs
+          </a>
+          <div className="mt-3 flex items-center gap-3 border-t border-line px-3 pt-4">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center bg-accent font-medium text-white">
+              {first.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{me.user.name}</span>
+              <span className="block truncate text-small text-fg-muted">{me.user.email}</span>
+            </span>
+          </div>
+          <div className="mt-2 flex items-center gap-2 px-3">
+            <button
+              type="button"
+              className="flex min-h-11 flex-1 items-center gap-2 text-small text-fg-muted hover:text-fg"
+              onClick={() => void authClient.signOut().then(() => navigate("/"))}
+            >
+              <Icon name="out" size={18} />
+              Sign out
+            </button>
+            <ThemeToggle />
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur lg:hidden">
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <a href="/" className="flex items-center gap-2 font-medium">
+              <BrandMark size={26} />
+              Khaana Khaya?
+            </a>
+            <div className="flex items-center gap-1">
+              <a href="/docs" className="flex min-h-11 items-center gap-1.5 px-2 text-fg-muted hover:text-fg">
+                <Icon name="book" size={18} />
+                Help
+              </a>
+              <ThemeToggle />
+            </div>
+          </div>
+        </header>
+        <main id="app-main" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-28 pt-8 outline-none sm:px-8 lg:pb-16 lg:pt-14">
+          {children}
+        </main>
+      </div>
+
+      <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {navItems.map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.end ?? false} className={tab}>
+            <Icon name={n.icon} size={22} />
+            {n.label}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -218,8 +303,8 @@ export function AppShell() {
   }
   if (!me.adultConfirmed) return <AdultGate me={me} onDone={reload} />;
   return (
-    <Frame nav>
+    <AppLayout me={me}>
       <Outlet context={{ me, reload } satisfies AppContext} />
-    </Frame>
+    </AppLayout>
   );
 }

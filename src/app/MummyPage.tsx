@@ -51,8 +51,7 @@ export function MummyPage() {
 
   return (
     <div>
-      <p className="label">Mummy's setup</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">Send Mummy her link.</h1>
+      <h1 className="text-h2 font-light leading-tight tracking-[-0.03em]">Send Mummy her link.</h1>
       <p className="mt-3 max-w-[56ch] text-fg-muted">
         She opens it on her phone, says yes out loud, records about 15 seconds and talks about you. She needs no account. The link works for{" "}
         {limits.setupLink.ttlHours} hours; after setup it becomes her page to pause or delete her voice.

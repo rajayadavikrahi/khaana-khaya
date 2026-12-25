@@ -3,6 +3,7 @@ import { z } from "zod";
 import { reminderOrder } from "../../config/reminders";
 import { api } from "../lib/api";
 import { needsHomeScreen, pushSupported, subscribeToPush } from "../lib/push";
+import { applyPreset, presets, presetSummary } from "./presets";
 
 const reminderSchema = z.object({
   kind: z.enum(reminderOrder),
@@ -189,6 +190,7 @@ export function RemindersPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [quiet, setQuiet] = useState({ quietStart: "23:00", quietEnd: "07:00" });
   const [error, setError] = useState<string | null>(null);
+  const [presetBusy, setPresetBusy] = useState(false);
 
   const load = useCallback(async () => {
     const r = await api("/api/reminders", listSchema);
@@ -210,8 +212,29 @@ export function RemindersPage() {
 
   return (
     <div>
-      <p className="label">Reminders</p>
-      <h1 className="mt-3 text-h2 font-light leading-tight tracking-[-0.03em]">When should Mummy call?</h1>
+      <h1 className="text-h2 font-light leading-tight tracking-[-0.03em]">When should Mummy call?</h1>
+      <p className="mt-2 max-w-[60ch] text-fg-muted">Pick a set in one tap, or change each one below. Times are in your time zone.</p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2" role="group" aria-label="Quick sets">
+        {presets.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            disabled={presetBusy}
+            onClick={() => {
+              setPresetBusy(true);
+              void applyPreset(p.kinds).then(async (r) => {
+                setPresetBusy(false);
+                setMsg(r.ok ? `${p.label}: on, every day.` : r.message);
+                await load();
+              });
+            }}
+            className="border border-line-strong p-4 text-left transition-colors hover:border-accent disabled:opacity-60"
+          >
+            <span className="block text-lead">{p.label}</span>
+            <span className="mt-1 block text-small text-fg-muted">{presetSummary(p.kinds)}</span>
+          </button>
+        ))}
+      </div>
       <div className="mt-8">
         <NotificationSetup />
       </div>
@@ -220,7 +243,7 @@ export function RemindersPage() {
         <>
           <ul className="mt-8 border-t border-line">
             {data.reminders.map((r) => (
-              <ReminderRow key={r.kind} r={r} onSaved={(m) => {
+              <ReminderRow key={`${r.kind}-${r.enabled}-${r.time}-${r.days}`} r={r} onSaved={(m) => {
                 setMsg(m);
                 void load();
               }} />
