@@ -9,7 +9,11 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "setup:keys": "bun scripts/setup-keys.ts",
-    "check:env": "bun scripts/check-env.ts"
+    "check:env": "bun scripts/check-env.ts",
+    "spike:voice": "bun scripts/spike-voice.ts",
+    "spike:stock": "bun scripts/spike-stock.ts",
+    "test": "bun test",
+    "spike:ws": "bun scripts/spike-ws.ts"
   },
   "dependencies": {
     "@hono/bun": "^1.0.3",

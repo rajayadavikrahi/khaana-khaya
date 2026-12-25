@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+spike-output/
+recordings/
+node_modules/
+dist/
+khaana-khaya-claude-code-prompt.md
+*.wav
+*.webm
+*.m4a
+*.mp3
+*.log

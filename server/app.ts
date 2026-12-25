@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { spikeRoutes } from "./routes/spike";
 import { MissingEnvError, envGroups, groupReady, type EnvGroup } from "./env";
 
 const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
@@ -27,5 +28,7 @@ app.get("/health", (c) => {
   );
   return c.json({ ok: true, services });
 });
+
+app.route("/spike", spikeRoutes);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));

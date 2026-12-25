@@ -24,5 +24,10 @@ export const models = {
   },
   clonedVoice: {
     encoding: "linear16",
+    /** Sarvam's native output rate; asking for it avoids a resample. */
+    outputSampleRate: 22_050,
+    /** The SDK retries 30 times by default. A call can't wait that long. */
+    reconnectAttempts: 1,
+    connectTimeoutSeconds: 8,
   },
 } as const;
