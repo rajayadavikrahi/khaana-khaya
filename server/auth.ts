@@ -1,3 +1,5 @@
+// Vercel's file tracing misses @better-auth/telemetry (its exports list an unpublished dev-source path),
+// so vercel.json includes node_modules/@better-auth/** in the function.
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db, schema } from "./db/client";

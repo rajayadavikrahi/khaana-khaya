@@ -51,12 +51,17 @@ try {
   // Home, settings
   const home = await call("GET", "/api/account/home");
   check(home.status === 200 && "streak" in home.json && "checklist" in home.json, "home summary", { next: home.json.nextCall, streak: home.json.streak });
-  const bad = await call("PUT", "/api/account/settings", { firstName: "Rohan", language: "ta", dodgeAlertAgreed: true, userPhone: null, mummyPhone: null });
+  const bad = await call("PUT", "/api/account/settings", { firstName: "Rohan", addressAs: "son", language: "ta", dodgeAlertAgreed: true, userPhone: null, mummyPhone: null });
   check(bad.status === 400, "a language that isn't live is refused");
-  const set = await call("PUT", "/api/account/settings", { firstName: "Rohan", language: "mr", dodgeAlertAgreed: true, userPhone: "+91 98765 43210", mummyPhone: "+91 91234 56789" });
+  const set = await call("PUT", "/api/account/settings", { firstName: "Rohan", addressAs: "son", language: "mr", dodgeAlertAgreed: true, userPhone: "+91 98765 43210", mummyPhone: "+91 91234 56789" });
   check(set.status === 200, "settings saved (Marathi)");
 
-  // Sunday note
+  // Sunday note: nothing true to say without calls; a real week gives a note.
+  const empty = await call("POST", "/api/account/sunday/draft", {});
+  check(empty.status === 409, "no Sunday note without answered calls", empty.json.message);
+  for (const [i, res] of (["done", "done", "dodging"] as const).entries()) {
+    await db().insert(schema.call).values({ id: crypto.randomUUID(), userId: u.id, mode: "scheduled", language: "hi", voiceKind: "stock", reminderKind: "lunch", result: res, dodged: res === "dodging", endReason: "hangup", startedAt: new Date(Date.now() - i * 86_400_000) });
+  }
   const draft = await call("POST", "/api/account/sunday/draft", {});
   const text = (draft.json.note as { text?: string } | undefined)?.text ?? "";
   check(draft.status === 200 && text.length > 20, "Sunday note drafted from results only", text.slice(0, 80));

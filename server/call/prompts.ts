@@ -28,7 +28,7 @@ export function mummySystemPrompt(opts: {
   const { language } = opts;
   const scriptRule =
     language.id === "en"
-      ? "Speak Indian English. You may use a few Hindi words like beta or accha, written in Latin script."
+      ? "Speak Indian English. You may use a few Hindi words like beta or accha, but write every word in Latin script: never use Devanagari or any other script, even if the notes do."
       : `Speak ${language.name}. Write ${language.name} words in ${language.script} script and English words in Latin script. Never write ${language.name} in Latin letters.`;
   const name = opts.nickname ? `Call them ${opts.nickname}.` : `Call them beta.`;
   const address =

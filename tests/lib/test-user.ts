@@ -9,14 +9,14 @@ import { env } from "../../server/env";
 
 export type TestUser = { id: string; cookie: string; remove: () => Promise<void> };
 
-export async function createTestUser(opts: { adult?: boolean; firstName?: string } = {}): Promise<TestUser> {
+export async function createTestUser(opts: { adult?: boolean; firstName?: string; base?: string } = {}): Promise<TestUser> {
   const id = `test-${randomUUID()}`;
   await db().insert(schema.user).values({ id, name: `${opts.firstName ?? "Rohan"} Test`, email: `${id}@example.invalid`, emailVerified: true });
   if (opts.adult !== false) await db().insert(schema.profile).values({ userId: id, adultConfirmedAt: new Date(), firstName: opts.firstName ?? "Rohan" });
   const token = randomBytes(24).toString("base64url");
   await db().insert(schema.session).values({ id: randomUUID(), token, userId: id, expiresAt: new Date(Date.now() + 3600_000) });
   const sig = createHmac("sha256", env("auth").BETTER_AUTH_SECRET).update(token).digest("base64");
-  const secure = env("app").APP_URL.startsWith("https://");
+  const secure = (opts.base ?? process.argv.find((a) => a.startsWith("http")) ?? env("app").APP_URL).startsWith("https://");
   const name = `${secure ? "__Secure-" : ""}better-auth.session_token`;
   return {
     id,

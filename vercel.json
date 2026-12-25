@@ -9,7 +9,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/server.ts": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "node_modules/@better-auth/**"
     }
   },
   "rewrites": [

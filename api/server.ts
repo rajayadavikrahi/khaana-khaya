@@ -1,3 +1,4 @@
+import { bootStartedAt } from "../server/boot-log";
 import { websocket } from "@hono/bun";
 import { app } from "../server/app";
 import { envProblems, optionalEnv } from "../server/env";
@@ -17,4 +18,4 @@ const server = Bun.serve({
   websocket,
 });
 
-console.log(`[api] listening on ${server.url.toString()}`);
+console.log(`[api] listening on ${server.url.toString()} after ${Math.round(performance.now() - bootStartedAt)} ms`);

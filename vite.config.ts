@@ -13,5 +13,10 @@ export default defineConfig({
       "/api": { target: `http://localhost:${apiPort}`, ws: true, changeOrigin: false },
     },
   },
-  build: { outDir: "dist", sourcemap: false },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    // Never inline fonts as data: URLs; the Content Security Policy only allows fonts from our own origin.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") || file.endsWith(".woff") ? false : undefined),
+  },
 });

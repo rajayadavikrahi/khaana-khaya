@@ -21,7 +21,7 @@ export async function checkPlate(dataUrl: string): Promise<{ plate: PlateCheck; 
     model: models.vision.model,
     name: "plate_check",
     schema: plateSchema,
-    maxTokens: 120,
+    maxTokens: 300,
     timeoutSeconds: 20,
     system:
       "You check one photo for an app that reminds people to eat. Say whether it shows food or a meal, name the dish in a few plain words (Indian dish names welcome), and whether the plate looks full, half eaten or empty. If it is not food, name what it shows instead. Never comment on the person or their body.",

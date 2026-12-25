@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { db, schema } from "../db/client";
 import { env, envGroups, groupReady, optionalEnv, type EnvGroup } from "../env";
 import { creditsSpentToday } from "../guard/credits";
+import { clientIp } from "../guard/request";
 import { requireUser, type UserVars } from "../guard/session";
 import { istDate, redis } from "../redis";
 import { sarvam } from "../sarvam/client";
@@ -39,6 +40,9 @@ healthRoutes.get("/health", async (c) => {
   const ok = Object.values(checks).every((x) => x.ok);
   return c.json({ ok, services, checks }, ok ? 200 : 503);
 });
+
+/** The caller's own IP as the server sees it (used to check rate limits key on real client IPs). */
+healthRoutes.get("/health/ip", (c) => c.json({ ip: clientIp(c) }));
 
 export const adminRoutes = new Hono<UserVars>();
 adminRoutes.use("*", requireUser, async (c, next) => {
