@@ -11,9 +11,11 @@ import type { Speaker } from "../sarvam/speaker";
 import { generateReply, type ChatTurn, type ReplyResult } from "./brain";
 import { costInr, emptyUsage, type Usage } from "./cost";
 import { callResult, callWasDodge, excuseThreshold, type AnswerScore } from "./dodges";
-import { gentleRule, mummySystemPrompt, openerInstruction, type ReminderKind } from "./prompts";
+import { gentleRule, mummySystemPrompt, openerFor, type CallContext, type ReminderKind } from "./prompts";
 import { hardLimitBroken, soundsLikeGentle } from "./safety";
 import { checkPlate, validPhotoDataUrl } from "./vision";
+import { models } from "../../config/models";
+import { toLatinIfNeeded } from "../sarvam/transliterate";
 
 /**
  * One live call: browser mic → Saaras → Sarvam 105B → sentence splitter →
@@ -75,6 +77,8 @@ export type CallSessionOptions = {
   reminderKind: ReminderKind | null;
   reminderLabel: string | null;
   addressAs?: "son" | "daughter" | "neutral";
+  /** This moment's facts (time, today's calls, streak) for the prompt. */
+  context?: CallContext | null;
   maxSeconds: number;
   /** Prepare while the phone rings; speak only after answer(). */
   waitForAnswer: boolean;
@@ -199,6 +203,7 @@ export class CallSession {
         reminderKind: opts.reminderKind,
         reminderLabel: opts.reminderLabel,
         ...(opts.addressAs ? { addressAs: opts.addressAs } : {}),
+        context: opts.context ?? null,
       }),
     });
   }
@@ -211,7 +216,7 @@ export class CallSession {
 
     // Start the opener while the sockets open, so she speaks the moment the call is answered.
     if (!this.resumed) this.opener = generateReply({
-      turns: [...this.turns, { role: "user", content: openerInstruction }],
+      turns: [...this.turns, { role: "user", content: openerFor(this.opts.reminderKind, this.opts.language.id) }],
       onSentence: (s) => this.openerSentences.push(s),
       signal: this.callAbort.signal,
       sessionId: this.opts.callId,
@@ -466,7 +471,9 @@ export class CallSession {
 
   /** Generates and speaks a reply to `userContent`, sentence by sentence. */
   private async respond(userContent: string, t0: number): Promise<void> {
-    this.turns.push({ role: "user", content: userContent });
+    // English calls drift into Hindi; a short steer with each turn keeps her in English (not shown to the user).
+    const steer = this.opts.language.id === "en" ? "\n\n(Reply in English, Latin script only.)" : "";
+    this.turns.push({ role: "user", content: `${userContent}${steer}` });
     this.turnSentences = [];
     this.turnInterrupted = false;
     const signal = this.turnAbort.signal;
@@ -479,11 +486,23 @@ export class CallSession {
         this.latencies.push(performance.now() - t0);
       }
     };
+    // Short replies are enforced in code: after two sentences (or ~160 characters) she stops.
+    let capped = false;
+    const queued: string[] = [];
+    const turnAbort = this.turnAbort;
     const result = await generateReply({
       turns: this.turns,
       signal,
       sessionId: this.opts.callId,
       onSentence: (s) => {
+        if (capped) return;
+        queued.push(s);
+        const chars = queued.join(" ").length;
+        if (queued.length >= models.conversation.maxSentencesPerReply || chars >= models.conversation.maxCharsPerReply) {
+          capped = true;
+          // Stop generating; what's already queued is still spoken.
+          queueMicrotask(() => turnAbort.abort());
+        }
         chain = chain.then(async () => {
           if (this.ended || this.turnInterrupted) return;
           this.state = "speaking";
@@ -491,6 +510,7 @@ export class CallSession {
         });
       },
     });
+    if (capped && this.turnAbort === turnAbort) this.turnAbort = new AbortController();
     await chain;
     if (this.ended) return;
     this.addLlmUsage(result);
@@ -542,8 +562,9 @@ export class CallSession {
    * Sends one sentence: hard-limit check, caption, then audio. Returns false if
    * it was blocked. Falls back to captions only if the voice fails.
    */
-  private async say(text: string, opts: { onFirstAudio?: () => void; interruptible?: boolean } = {}): Promise<boolean> {
+  private async say(raw: string, opts: { onFirstAudio?: () => void; interruptible?: boolean } = {}): Promise<boolean> {
     if (this.ended) return false;
+    const text = this.opts.language.id === "en" ? await toLatinIfNeeded(raw) : raw;
     const broken = hardLimitBroken(text);
     if (broken) {
       this.blockedSentences += 1;

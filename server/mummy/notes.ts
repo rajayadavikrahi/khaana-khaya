@@ -50,7 +50,7 @@ export function notesForPrompt(n: MummyNotes): string {
   add("Foods they avoid", n.foodsAvoided);
   add("Habits", n.habits);
   add("Reminder times", n.reminderTimes);
-  add("Her favourite scoldings (use the flavour, stay kind)", n.scoldings);
+  add("Your usual scoldings (use the flavour, stay kind)", n.scoldings);
   add("Never say or mention", n.neverSay);
   return lines.join("\n");
 }

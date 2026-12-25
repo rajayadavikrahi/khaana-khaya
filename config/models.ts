@@ -12,8 +12,10 @@ export const models = {
   },
   conversation: {
     model: "sarvam-105b-conversations",
-    /** Replies are one or two short sentences. */
-    maxTokens: 120,
+    /** Replies are one or two short sentences; code stops her after this many. */
+    maxTokens: 90,
+    maxSentencesPerReply: 2,
+    maxCharsPerReply: 160,
     temperature: 0.8,
     timeoutSeconds: 10,
     /** If no words arrive this fast, give up on this attempt (then retry once, then the safe line). */
